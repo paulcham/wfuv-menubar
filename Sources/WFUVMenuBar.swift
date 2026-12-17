@@ -99,18 +99,6 @@ enum StreamingService: String, CaseIterable {
         self == .spotify ? "Spotify" : "Apple Music"
     }
 
-    /// The service's own app icon, as installed on this Mac, or a plain arrow if it isn't.
-    @MainActor
-    var icon: NSImage? {
-        let bundleID = self == .spotify ? "com.spotify.client" : "com.apple.Music"
-        guard let app = NSWorkspace.shared.urlForApplication(withBundleIdentifier: bundleID) else {
-            return NSImage(systemSymbolName: "arrow.up.forward.app", accessibilityDescription: name)
-        }
-        let icon = NSWorkspace.shared.icon(forFile: app.path)
-        icon.size = NSSize(width: 16, height: 16)
-        return icon
-    }
-
     /// Opens a search in the service's app, or on its website if the app can't be opened.
     @MainActor
     func openSearch(for text: String) {
@@ -727,7 +715,7 @@ func makeLettering(color: NSColor) -> NSImage {
 
 // MARK: - Dropdown rows
 
-/// One row of the dropdown: label, value, a save or follow button, then the streaming service's icon.
+/// One row of the dropdown: label, value, a save or follow button, then an arrow that opens the page.
 @MainActor
 final class SongRowView: NSView {
     enum Action {
@@ -770,6 +758,9 @@ final class SongRowView: NSView {
             button.target = self
             button.action = #selector(actionClicked)
         }
+        serviceButton.image = NSImage(systemSymbolName: "arrow.up.forward.app", accessibilityDescription: nil)?
+            .withSymbolConfiguration(NSImage.SymbolConfiguration(pointSize: 15, weight: .regular))
+        serviceButton.contentTintColor = .labelColor
         serviceButton.target = self
         serviceButton.action = #selector(serviceClicked)
         for view in [labelField, valueField, addButton, followButton, serviceButton] {
@@ -779,7 +770,7 @@ final class SongRowView: NSView {
 
     required init?(coder: NSCoder) { return nil }
 
-    func update(label: String, value: String, action: Action, icon: NSImage?, serviceName: String) {
+    func update(label: String, value: String, action: Action, serviceName: String) {
         let size = NSFont.menuFont(ofSize: 0).pointSize
         canOpen = !value.isEmpty
         labelField.stringValue = label
@@ -788,7 +779,6 @@ final class SongRowView: NSView {
         valueField.textColor = canOpen ? .labelColor : .tertiaryLabelColor
         valueField.toolTip = canOpen ? value : nil
 
-        serviceButton.image = icon
         serviceButton.isHidden = !canOpen
         describe(serviceButton, as: "Open in \(serviceName)")
 
@@ -912,7 +902,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }()
 
     private var service = StreamingService.spotify
-    private var serviceIcon: NSImage?
     private var serviceItems: [NSMenuItem] = []
 
     private enum LookupState {
@@ -1072,7 +1061,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     private func use(_ newService: StreamingService) {
         service = newService
-        serviceIcon = newService.icon
         for item in serviceItems {
             item.state = item.representedObject as? String == newService.rawValue ? .on : .off
         }
@@ -1555,12 +1543,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 albumAction = .add(isSaved: savedURIs.contains(albumURI))
             }
         }
-        songRow.update(label: "Song", value: track.title, action: songAction,
-                       icon: serviceIcon, serviceName: service.name)
-        artistRow.update(label: "Artist", value: track.artist, action: artistAction,
-                         icon: serviceIcon, serviceName: service.name)
-        albumRow.update(label: "Album", value: albumToShow, action: albumAction,
-                        icon: serviceIcon, serviceName: service.name)
+        songRow.update(label: "Song", value: track.title, action: songAction, serviceName: service.name)
+        artistRow.update(label: "Artist", value: track.artist, action: artistAction, serviceName: service.name)
+        albumRow.update(label: "Album", value: albumToShow, action: albumAction, serviceName: service.name)
 
         let rows = [songRow, artistRow, albumRow]
         let width = max(300, rows.map { $0.idealWidth }.max() ?? 0)
