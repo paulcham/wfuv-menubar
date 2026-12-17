@@ -23,8 +23,12 @@ let streamURLs = [
 /// The red from WFUV's logo, used for the menu bar lettering while playing.
 let wfuvRed = NSColor(srgbRed: 207 / 255, green: 32 / 255, blue: 55 / 255, alpha: 1)
 
-/// Used for the check mark and "Following" once something is saved.
-let spotifyGreen = NSColor(srgbRed: 29 / 255, green: 185 / 255, blue: 84 / 255, alpha: 1)
+/// Used for the check mark and "Following" once something is saved. Deeper on light menus, to stay readable.
+let savedGreen = NSColor(name: nil) { appearance in
+    appearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua
+        ? NSColor(srgbRed: 29 / 255, green: 185 / 255, blue: 84 / 255, alpha: 1)
+        : NSColor(srgbRed: 20 / 255, green: 131 / 255, blue: 59 / 255, alpha: 1)
+}
 
 let nowPlayingURL = "https://wfuv.org/playlist/now-playing"
 
@@ -722,6 +726,76 @@ func makeLettering(color: NSColor) -> NSImage {
 
 // MARK: - Dropdown rows
 
+/// The row buttons, drawn as one set: same 18-point grid, same line weight, colored by the button.
+/// The website draws the same shapes.
+enum RowIcon {
+    case plus, saved, link, copied, open
+
+    static let size: CGFloat = 18
+    static let lineWidth: CGFloat = 1.4
+
+    var image: NSImage {
+        let image = NSImage(size: NSSize(width: Self.size, height: Self.size), flipped: true) { _ in
+            NSColor.black.set()
+            switch self {
+            case .plus:
+                Self.stroke(NSBezierPath(ovalIn: NSRect(x: 1.4, y: 1.4, width: 15.2, height: 15.2)))
+                Self.stroke(Self.path("M 9 5.5 L 9 12.5 M 5.5 9 L 12.5 9"))
+            case .saved:
+                // A solid circle with the check mark cut out of it.
+                guard let context = NSGraphicsContext.current?.cgContext else { return false }
+                context.beginTransparencyLayer(auxiliaryInfo: nil)
+                NSBezierPath(ovalIn: NSRect(x: 0.7, y: 0.7, width: 16.6, height: 16.6)).fill()
+                context.setBlendMode(.clear)
+                Self.stroke(Self.path("M 5.6 9.3 L 8 11.7 L 12.5 6.7"), width: 1.7)
+                context.endTransparencyLayer()
+            case .link:
+                Self.stroke(Self.path("M 7.35 10.65 C 8.00 11.30 8.88 11.66 9.79 11.66 C 10.70 11.66 11.58 11.30 12.23 10.65 L 15.18 7.70 C 16.52 6.36 16.52 4.16 15.18 2.82 C 13.84 1.48 11.64 1.48 10.30 2.82 L 8.85 4.27 M 10.65 7.35 C 10.00 6.70 9.12 6.34 8.21 6.34 C 7.30 6.34 6.42 6.70 5.77 7.35 L 2.82 10.30 C 1.48 11.64 1.48 13.84 2.82 15.18 C 4.16 16.52 6.36 16.52 7.70 15.18 L 9.15 13.73"))
+            case .copied:
+                Self.stroke(Self.path("M 3.6 9.5 L 7.2 13.1 L 14.4 5.1"))
+            case .open:
+                let box = NSRect(x: 1.9, y: 1.9, width: 14.2, height: 14.2)
+                Self.stroke(NSBezierPath(roundedRect: box, xRadius: 4, yRadius: 4))
+                Self.stroke(Self.path("M 6.3 11.7 L 11.7 6.3 M 7.4 6.3 L 11.7 6.3 L 11.7 10.6"))
+            }
+            return true
+        }
+        image.isTemplate = true
+        return image
+    }
+
+    private static func stroke(_ path: NSBezierPath, width: CGFloat = RowIcon.lineWidth) {
+        path.lineWidth = width
+        path.lineCapStyle = .round
+        path.lineJoinStyle = .round
+        path.stroke()
+    }
+
+    /// Reads the M (move), L (line) and C (curve) steps of an SVG path.
+    private static func path(_ steps: String) -> NSBezierPath {
+        let path = NSBezierPath()
+        var words = steps.split(separator: " ")[...]
+        func point() -> NSPoint {
+            let x = Double(words.removeFirst()) ?? 0
+            let y = Double(words.removeFirst()) ?? 0
+            return NSPoint(x: x, y: y)
+        }
+        while let step = words.popFirst() {
+            switch step {
+            case "M":
+                path.move(to: point())
+            case "L":
+                path.line(to: point())
+            default:
+                let first = point()
+                let second = point()
+                path.curve(to: point(), controlPoint1: first, controlPoint2: second)
+            }
+        }
+        return path
+    }
+}
+
 /// One row of the dropdown: label, value, then buttons to save or follow, copy a link, and open the page.
 @MainActor
 final class SongRowView: NSView {
@@ -772,7 +846,7 @@ final class SongRowView: NSView {
         linkButton.target = self
         linkButton.action = #selector(linkClicked)
         showLinkIcon()
-        serviceButton.image = symbol("arrow.up.forward.app")
+        serviceButton.image = RowIcon.open.image
         serviceButton.contentTintColor = .labelColor
         serviceButton.target = self
         serviceButton.action = #selector(serviceClicked)
@@ -803,8 +877,8 @@ final class SongRowView: NSView {
             break
         case .add(let isSaved):
             addButton.isHidden = false
-            addButton.image = symbol(isSaved ? "checkmark.circle.fill" : "plus.circle")
-            addButton.contentTintColor = isSaved ? spotifyGreen : .secondaryLabelColor
+            addButton.image = (isSaved ? RowIcon.saved : RowIcon.plus).image
+            addButton.contentTintColor = isSaved ? savedGreen : .labelColor
             describe(addButton, as: isSaved ? "Saved on \(serviceName). Click to remove." : "Save on \(serviceName)")
         case .follow(let isFollowing):
             followButton.isHidden = false
@@ -818,7 +892,7 @@ final class SongRowView: NSView {
     /// so the menu doesn't change size when a button's state does.
     var idealWidth: CGFloat {
         let value = min(valueField.intrinsicContentSize.width.rounded(.up) + 4, Self.longestValue)
-        return Self.valueX + value + 12 + Self.actionSpace + 10
+        return Self.valueX + value + 12 + Self.actionSpace + Self.iconGap
             + Self.iconSize + Self.iconGap + Self.iconSize + Self.margin
     }
 
@@ -829,13 +903,15 @@ final class SongRowView: NSView {
         }
         let iconX = bounds.width - Self.margin - Self.iconSize
         let linkX = iconX - Self.iconGap - Self.iconSize
-        let actionRight = linkX - 10
+        let actionRight = linkX - Self.iconGap
         let textHeight = valueField.intrinsicContentSize.height
 
         place(labelField, x: Self.margin, width: Self.valueX - Self.margin, height: textHeight)
         place(valueField, x: Self.valueX, width: max(0, actionRight - Self.actionSpace - 12 - Self.valueX), height: textHeight)
         place(addButton, x: actionRight - Self.iconSize, width: Self.iconSize, height: Self.iconSize)
-        place(followButton, x: actionRight - followButton.idealWidth, width: followButton.idealWidth, height: 20)
+        // Icons sit 1 point inside their buttons, so move the outline in to line up with the plus.
+        place(followButton, x: actionRight - 1 - followButton.idealWidth, width: followButton.idealWidth,
+              height: RowIcon.size)
         place(linkButton, x: linkX, width: Self.iconSize, height: Self.iconSize)
         place(serviceButton, x: iconX, width: Self.iconSize, height: Self.iconSize)
     }
@@ -853,8 +929,8 @@ final class SongRowView: NSView {
     func showLinkCopied() {
         copyCount += 1
         let thisCopy = copyCount
-        linkButton.image = symbol("checkmark")
-        linkButton.contentTintColor = spotifyGreen
+        linkButton.image = RowIcon.copied.image
+        linkButton.contentTintColor = savedGreen
         describe(linkButton, as: "Link copied")
         DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { [weak self] in
             guard let self, self.copyCount == thisCopy else { return }
@@ -863,14 +939,9 @@ final class SongRowView: NSView {
     }
 
     private func showLinkIcon() {
-        linkButton.image = symbol("link")
-        linkButton.contentTintColor = .secondaryLabelColor
+        linkButton.image = RowIcon.link.image
+        linkButton.contentTintColor = .labelColor
         describe(linkButton, as: "Copy link")
-    }
-
-    private func symbol(_ name: String) -> NSImage? {
-        NSImage(systemSymbolName: name, accessibilityDescription: nil)?
-            .withSymbolConfiguration(NSImage.SymbolConfiguration(pointSize: 15, weight: .regular))
     }
 
     private func describe(_ button: NSButton, as text: String) {
@@ -890,20 +961,25 @@ final class FollowButton: MenuButton {
         didSet { needsDisplay = true }
     }
 
+    private var color: NSColor {
+        let color = isFollowing ? savedGreen : NSColor.labelColor
+        return isHighlighted ? color.withAlphaComponent(0.5) : color
+    }
+
     private var text: NSAttributedString {
-        let color = isFollowing ? spotifyGreen : NSColor.labelColor
-        return NSAttributedString(string: isFollowing ? "Following" : "Follow", attributes: [
+        NSAttributedString(string: isFollowing ? "Following" : "Follow", attributes: [
             .font: NSFont.systemFont(ofSize: 11, weight: .semibold),
-            .foregroundColor: isHighlighted ? color.withAlphaComponent(0.5) : color,
+            .foregroundColor: color,
         ])
     }
 
     var idealWidth: CGFloat { text.size().width.rounded(.up) + 18 }
 
     override func draw(_ dirtyRect: NSRect) {
-        let outline = NSBezierPath(
-            roundedRect: bounds.insetBy(dx: 0.5, dy: 0.5), xRadius: bounds.height / 2, yRadius: bounds.height / 2)
-        (isFollowing ? spotifyGreen : NSColor.secondaryLabelColor).setStroke()
+        let frame = bounds.insetBy(dx: RowIcon.lineWidth / 2, dy: RowIcon.lineWidth / 2)
+        let outline = NSBezierPath(roundedRect: frame, xRadius: frame.height / 2, yRadius: frame.height / 2)
+        outline.lineWidth = RowIcon.lineWidth
+        color.setStroke()
         outline.stroke()
         let size = text.size()
         text.draw(at: NSPoint(x: (bounds.width - size.width) / 2, y: (bounds.height - size.height) / 2))
