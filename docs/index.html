@@ -1,0 +1,272 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>WFUV Menu Bar: an unofficial WFUV player for Mac</title>
+<meta name="description" content="A small, free Mac app that plays WFUV 90.7 and shows the current artist and song in your menu bar.">
+<meta property="og:title" content="WFUV Menu Bar">
+<meta property="og:description" content="A small, free Mac app that plays WFUV 90.7 and shows you what's on. Unofficial, made by a listener.">
+<meta property="og:image" content="https://paulcham.github.io/wfuv-menubar/share.png">
+<meta property="og:url" content="https://paulcham.github.io/wfuv-menubar/">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="icon.png">
+<link rel="preload" href="fonts/archivo.woff2" as="font" type="font/woff2" crossorigin>
+<style>
+@font-face {
+  font-family: "Archivo";
+  src: url("fonts/archivo.woff2") format("woff2");
+  font-weight: 100 900;
+  font-stretch: 62% 125%;
+  font-display: swap;
+}
+:root {
+  --red: #cf2037;
+  --red-deep: #b5172d;
+  --wine: #4d0b18;
+  --blush: #f8edef;
+  --ink: #26090f;
+  --ink-soft: #6b4a51;
+  --green: #14833b;
+  --mac: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", sans-serif;
+}
+* { box-sizing: border-box; margin: 0; }
+html { scroll-behavior: smooth; }
+body { font: 400 1.125rem/1.6 "Archivo", sans-serif; color: var(--ink); background: #fff; }
+a { color: inherit; text-underline-offset: .18em; }
+:focus-visible { outline: 3px solid currentColor; outline-offset: 3px; border-radius: 4px; }
+button { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; }
+h1, h2 { font-weight: 800; font-stretch: 118%; line-height: 1.02; letter-spacing: -.025em; text-wrap: balance; }
+h2 { font-size: clamp(1.9rem, 3.6vw, 2.9rem); }
+h3 { font-size: 1.25rem; font-weight: 700; line-height: 1.3; }
+.wrap { width: min(1160px, 100% - 3rem); margin-inline: auto; }
+
+/* The desktop: a menu bar, the open player, and its signal */
+.desktop { position: relative; isolation: isolate; overflow: clip; background: var(--red); color: #fff; min-height: min(780px, 100svh); }
+.menubar { display: flex; align-items: center; height: 38px; padding: 0 1.25rem; background: #fdf5f6; color: var(--ink); font: 500 .875rem/1 var(--mac); }
+.menubar nav { display: flex; gap: 1.4rem; }
+.menubar nav a { text-decoration: none; padding: .5rem 0; white-space: nowrap; }
+.menubar nav a:hover { text-decoration: underline; }
+.menubar nav a:first-child { font-weight: 700; }
+.status { position: relative; margin-left: auto; }
+.status > button { display: flex; align-items: center; gap: .5rem; height: 28px; padding: 0 .65rem; border-radius: 7px; white-space: nowrap; font-weight: 500; }
+.status > button[aria-expanded="true"] { background: #ecdcdf; }
+.lettering { height: 11px; width: auto; fill: var(--red); flex: none; }
+.paused .lettering { fill: currentColor; }
+.paused .now { display: none; }
+.clock { margin-left: 1rem; font-variant-numeric: tabular-nums; white-space: nowrap; }
+
+.signal { position: absolute; z-index: -1; left: 2.2rem; top: 50%; pointer-events: none; }
+.signal i { position: absolute; width: 2600px; aspect-ratio: 1; margin: -1300px; border-radius: 50%; border: 46px solid var(--red-deep); transform: scale(var(--rest)); }
+.signal i:nth-child(1) { --rest: .13; --n: 0; }
+.signal i:nth-child(2) { --rest: .28; --n: 1; }
+.signal i:nth-child(3) { --rest: .45; --n: 2; }
+.signal i:nth-child(4) { --rest: .64; --n: 3; }
+.signal i:nth-child(5) { --rest: .86; --n: 4; }
+@media (prefers-reduced-motion: no-preference) {
+  .signal i { animation: spread 20s linear infinite; animation-delay: calc(var(--n) * -4s); }
+  .paused .signal i { animation-play-state: paused; }
+  @keyframes spread { from { transform: scale(.04); opacity: 1; } 85% { opacity: 1; } to { transform: scale(1); opacity: 0; } }
+}
+
+.player { position: absolute; z-index: 2; right: 0; top: calc(100% + 11px); width: 350px; padding: .55rem; border-radius: 14px; background: #fffafb; color: #1d1d1f; box-shadow: 0 0 0 .5px rgb(60 0 12 / .35), 0 18px 50px rgb(60 0 12 / .42); font: 400 .9rem/1.2 var(--mac); }
+.player[hidden] { display: none; }
+.row { display: grid; grid-template-columns: 46px 1fr auto 24px; align-items: center; gap: .5rem; min-height: 32px; padding: 0 .55rem; }
+.row dt { color: #6e6e73; }
+.row dd { font-weight: 600; margin: 0; }
+.row dd + button, .open { display: grid; place-items: center; }
+.player svg { display: block; }
+.save { width: 24px; height: 24px; color: #6e6e73; }
+.save[aria-pressed="true"] { color: var(--green); }
+.save .on, .save[aria-pressed="true"] .off { display: none; }
+.save[aria-pressed="true"] .on { display: block; }
+.follow { height: 24px; padding: 0 .65rem; border: 1px solid #86868b; border-radius: 12px; font-size: .75rem; font-weight: 600; }
+.follow[aria-pressed="true"] { color: var(--green); border-color: var(--green); }
+.open { width: 24px; height: 24px; color: #1d1d1f; }
+.player hr { border: 0; border-top: 1px solid #e6dadc; margin: .4rem .55rem; }
+.item { display: flex; justify-content: space-between; width: 100%; min-height: 30px; align-items: center; padding: 0 .55rem; border-radius: 7px; text-align: left; }
+.item:hover { background: #f3e3e6; }
+.item kbd { font: inherit; color: #86868b; }
+
+.pitch { padding: clamp(4rem, 15vh, 9rem) 0 4.5rem; }
+.pitch > * { max-width: 620px; }
+h1 { font-size: clamp(2.9rem, 7vw, 5.4rem); line-height: .94; }
+.lede { margin-top: 1.5rem; font-size: 1.35rem; line-height: 1.45; max-width: 30rem; }
+.download { display: inline-block; margin-top: 2rem; padding: 1rem 1.6rem; border-radius: 12px; background: #fff; color: var(--red); font-size: 1.2rem; font-weight: 750; line-height: 1.2; text-decoration: none; }
+.download:hover { background: var(--blush); }
+.download:active { transform: translateY(1px); }
+.small { margin-top: 1.1rem; font-size: 1rem; line-height: 1.5; }
+
+section { padding: clamp(4rem, 9vw, 7rem) 0; scroll-margin-top: 0; }
+.split { display: grid; grid-template-columns: 5fr 7fr; gap: 2rem clamp(2rem, 7vw, 6rem); align-items: start; }
+.split > div > p { margin-top: 1.1rem; max-width: 34rem; }
+.soft { color: var(--ink-soft); }
+.features { display: grid; grid-template-columns: 1fr 1fr; gap: 2.2rem 2.5rem; }
+.features p { margin-top: .35rem; color: var(--ink-soft); }
+.install { background: var(--blush); }
+ol { list-style: none; padding: 0; counter-reset: step; }
+li { counter-increment: step; position: relative; padding: 0 0 1.9rem 3.6rem; }
+li:last-child { padding-bottom: 0; }
+li::before { content: counter(step); position: absolute; left: 0; top: -.28em; font-size: 2.3rem; font-weight: 800; font-stretch: 118%; line-height: 1.2; color: var(--red); }
+li p { margin-top: .25rem; }
+.copy { display: inline-flex; align-items: center; gap: .7rem; max-width: 100%; margin-top: .6rem; padding: .35rem .35rem .35rem .9rem; border-radius: 9px; background: var(--blush); font-weight: 600; }
+.copy code { font: inherit; overflow-wrap: anywhere; }
+.copy button { padding: .3rem .8rem; border-radius: 6px; background: var(--red); color: #fff; font-size: .95rem; font-weight: 650; }
+.copy button:focus-visible { outline-color: var(--ink); }
+footer { padding: 3.5rem 0; background: var(--wine); color: #fbe9ec; }
+footer .wrap { display: flex; flex-wrap: wrap; gap: 1.5rem 4rem; justify-content: space-between; }
+footer p { max-width: 38rem; font-size: 1rem; }
+footer p + p { margin-top: .8rem; }
+
+@media (max-width: 1080px) {
+  .desktop { min-height: 0; }
+  .pitch { padding-top: 22rem; }
+}
+@media (max-width: 760px) {
+  .wrap { width: calc(100% - 2.5rem); }
+  .menubar { padding: 0 .6rem; }
+  .menubar nav, .clock { display: none; }
+  .status { margin-inline: auto; }
+  .player { right: 50%; transform: translateX(50%); width: min(350px, 100vw - 1.5rem); }
+  .pitch { padding: 19rem 0 3.5rem; }
+  .split, .features { grid-template-columns: 1fr; }
+  li { padding-left: 2.8rem; }
+  .copy { gap: .4rem; padding-left: .6rem; font-size: .95rem; }
+}
+</style>
+</head>
+<body>
+<header class="desktop" id="top">
+  <div class="menubar">
+    <nav aria-label="Page">
+      <a href="#top">WFUV Menu Bar</a>
+      <a href="#install">Install</a>
+      <a href="#spotify">Spotify</a>
+      <a href="https://github.com/paulcham/wfuv-menubar">Code</a>
+    </nav>
+    <div class="status" id="demo">
+      <span class="signal" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span>
+      <button type="button" id="toggle" aria-expanded="true" aria-controls="player">
+        <svg class="lettering" viewBox="0 0 36.7 10" role="img" aria-label="WFUV"><path d="M0 0H2.7L3.6 5.9 4.6 0H7L8 5.9 8.9 0H11.6L9.6 10H6.8L5.8 4.8 4.8 10H2ZM12.7 0H18.9V2.4H15.3V4H18.2V6.4H15.3V10H12.7ZM20 0H22.6V7.6H24.8V0H27.4V8.8L26.2 10H21.2L20 8.8ZM28.5 0H31.3L32.6 6.2 33.9 0H36.7L34.1 10H31.1Z"/></svg>
+        <span class="now">Chris Isaak – Wicked Game</span>
+      </button>
+      <div class="player" id="player" role="group" aria-label="Demo of the app's menu">
+        <dl>
+          <div class="row"><dt>Song</dt><dd>Wicked Game</dd>
+            <button type="button" class="save" aria-pressed="false" aria-label="Save song"><svg class="off" width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><circle cx="10" cy="10" r="8.2"/><path d="M10 6.2v7.6M6.2 10h7.6"/></svg><svg class="on" width="20" height="20" viewBox="0 0 20 20"><circle cx="10" cy="10" r="9" fill="currentColor"/><path d="m6 10.3 2.7 2.7L14 7.5" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+            <a class="open" href="https://open.spotify.com/search/Chris%20Isaak%20Wicked%20Game" aria-label="Look up the song on Spotify"><svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="1.5" y="1.5" width="15" height="15" rx="4"/><path d="m6.5 11.5 5-5M7.5 6.5h4v4"/></svg></a></div>
+          <div class="row"><dt>Artist</dt><dd>Chris Isaak</dd>
+            <button type="button" class="follow" aria-pressed="false">Follow</button>
+            <a class="open" href="https://open.spotify.com/search/Chris%20Isaak" aria-label="Look up the artist on Spotify"><svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="1.5" y="1.5" width="15" height="15" rx="4"/><path d="m6.5 11.5 5-5M7.5 6.5h4v4"/></svg></a></div>
+          <div class="row"><dt>Album</dt><dd>Heart Shaped World</dd>
+            <button type="button" class="save" aria-pressed="false" aria-label="Save album"><svg class="off" width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><circle cx="10" cy="10" r="8.2"/><path d="M10 6.2v7.6M6.2 10h7.6"/></svg><svg class="on" width="20" height="20" viewBox="0 0 20 20"><circle cx="10" cy="10" r="9" fill="currentColor"/><path d="m6 10.3 2.7 2.7L14 7.5" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+            <a class="open" href="https://open.spotify.com/search/Chris%20Isaak%20Heart%20Shaped%20World" aria-label="Look up the album on Spotify"><svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="1.5" y="1.5" width="15" height="15" rx="4"/><path d="m6.5 11.5 5-5M7.5 6.5h4v4"/></svg></a></div>
+        </dl>
+        <hr>
+        <button type="button" class="item" id="pause"><span>Pause</span><kbd aria-hidden="true">⌘P</kbd></button>
+        <hr>
+        <button type="button" class="item" id="quit"><span>Quit WFUV Menu Bar</span><kbd aria-hidden="true">⌘Q</kbd></button>
+      </div>
+    </div>
+    <time class="clock" id="clock"></time>
+  </div>
+
+  <div class="wrap pitch">
+    <h1>Keep WFUV in your menu bar</h1>
+    <p class="lede">A small, free Mac app that plays 90.7 and shows you what's on. No browser tab to lose, no window in the way.</p>
+    <a class="download" id="download" href="https://github.com/paulcham/wfuv-menubar/releases/latest/download/WFUV-Menu-Bar.dmg">Download for Mac</a>
+    <p class="small">For macOS 13 or later, on Apple silicon or Intel.<br>macOS blocks it the first time. <a href="#install">Here's how to open it</a>.</p>
+    <p class="small">Unofficial, and made by a listener.</p>
+  </div>
+</header>
+
+<main>
+  <section>
+    <div class="wrap split">
+      <h2>It does one job and stays out of the way</h2>
+      <div class="features">
+        <div><h3>See what's playing</h3><p>The artist and song sit up by your clock. Click for the album.</p></div>
+        <div><h3>Always live</h3><p>Press Play and you're back with the broadcast. Your keyboard's play key works too.</p></div>
+        <div><h3>Reconnects by itself</h3><p>If your Mac sleeps or the Wi-Fi drops, it picks the stream back up.</p></div>
+        <div><h3>Find it later</h3><p>Click a song, artist or album to look it up on Spotify or Apple Music.</p></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="install" id="install">
+    <div class="wrap split">
+      <div>
+        <h2>Opening it the first time</h2>
+        <p>macOS blocks downloaded apps that Apple hasn't checked. Getting checked means paying Apple every year, and this is a free fan project. You only need to do this once for each version you install.</p>
+        <p>If you'd rather see what's inside first, <a href="https://github.com/paulcham/wfuv-menubar">all of the code is public</a>.</p>
+      </div>
+      <ol>
+        <li><h3>Drag it to Applications</h3><p>Open the file you downloaded, then drag WFUV Menu Bar onto the Applications folder.</p></li>
+        <li><h3>Open it, and let macOS block it</h3><p>You'll see a message that Apple couldn't verify the app. Click Done.</p></li>
+        <li><h3>Click Open Anyway</h3><p>Go to System Settings, then Privacy &amp; Security. Scroll down to Security and click Open Anyway next to WFUV Menu Bar.</p></li>
+        <li><h3>Confirm</h3><p>Enter your Mac password if asked. WFUV starts playing, and the song shows up in your menu bar.</p></li>
+      </ol>
+    </div>
+  </section>
+
+  <section id="spotify">
+    <div class="wrap split">
+      <div>
+        <h2>Saving songs to Spotify</h2>
+        <p>This part is optional. Listening and looking up songs work without any setup.</p>
+        <p>The plus and Follow buttons need Spotify Premium and a free Client ID of your own, because Spotify only lets a personal app like this serve five people. It takes about five minutes.</p>
+      </div>
+      <ol>
+        <li><h3>Create an app on Spotify's site</h3><p>Sign in at <a href="https://developer.spotify.com/dashboard">developer.spotify.com/dashboard</a> and click Create app. Any name and description will do.</p></li>
+        <li><h3>Add this redirect URI</h3><div class="copy"><code id="uri">wfuv-menubar://callback</code><button type="button" id="copy">Copy</button></div><p>Then tick Web API and save.</p></li>
+        <li><h3>Add yourself as a user</h3><p>On the app's page, open User Management and add your name and Spotify email.</p></li>
+        <li><h3>Connect</h3><p>Copy the Client ID. In the WFUV menu, choose Connect Spotify to Save Music, paste it in, and approve it in your browser.</p></li>
+      </ol>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <div class="wrap">
+    <div>
+      <p>WFUV Menu Bar is a fan project. It isn't affiliated with or endorsed by WFUV, Fordham University, Spotify or Apple.</p>
+      <p>The music comes straight from WFUV's own stream. If you love the station, <a href="https://wfuv.org/">support it at wfuv.org</a>.</p>
+    </div>
+    <p><a href="https://github.com/paulcham/wfuv-menubar">Code on GitHub</a><br><a href="https://github.com/paulcham/wfuv-menubar/issues">Report a problem</a></p>
+  </div>
+</footer>
+
+<script>
+const $ = id => document.getElementById(id);
+const setOpen = open => { $("player").hidden = !open; $("toggle").setAttribute("aria-expanded", open); };
+$("toggle").onclick = () => setOpen($("player").hidden);
+$("quit").onclick = () => { setOpen(false); $("toggle").focus(); };
+$("pause").onclick = () => {
+  const paused = $("demo").classList.toggle("paused");
+  $("pause").firstElementChild.textContent = paused ? "Play" : "Pause";
+};
+document.querySelectorAll(".save, .follow").forEach(button => button.onclick = () => {
+  const on = button.getAttribute("aria-pressed") !== "true";
+  button.setAttribute("aria-pressed", on);
+  if (button.classList.contains("follow")) button.textContent = on ? "Following" : "Follow";
+});
+$("download").onclick = () => setTimeout(() => $("install").scrollIntoView(), 900);
+$("copy").onclick = async () => {
+  try {
+    await navigator.clipboard.writeText($("uri").textContent);
+    $("copy").textContent = "Copied";
+  } catch {
+    getSelection().selectAllChildren($("uri"));
+    $("copy").textContent = "Press ⌘C";
+  }
+  setTimeout(() => $("copy").textContent = "Copy", 2000);
+};
+const tick = () => {
+  const now = new Date();
+  $("clock").textContent = now.toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" }).replace(",", "")
+    + "  " + now.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" });
+};
+tick(); setInterval(tick, 10000);
+</script>
+</body>
+</html>

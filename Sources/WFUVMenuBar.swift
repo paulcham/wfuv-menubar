@@ -1,0 +1,1309 @@
+// WFUV Menu Bar: an unofficial menu bar player for WFUV 90.7.
+// Streams the station and shows the current artist and song in the menu bar.
+// Made by a listener. Not affiliated with WFUV, Fordham University, Spotify or Apple.
+
+import AppKit
+import AVFoundation
+import CryptoKit
+import MediaPlayer
+import Security
+
+// MARK: - Settings you might want to change
+
+/// Longest text shown in the menu bar. The dropdown always shows it in full.
+let maxMenuBarCharacters = 45
+
+/// The stream WFUV publishes for other players, then the one its website uses as a backup.
+let streamURLs = [
+    URL(string: "https://onair.wfuv.org/onair-hi")!,
+    URL(string: "https://onair.wfuv.org/onair-aacplus")!,
+]
+
+/// The red from WFUV's logo, used for the menu bar lettering while playing.
+let wfuvRed = NSColor(srgbRed: 207 / 255, green: 32 / 255, blue: 55 / 255, alpha: 1)
+
+/// Used for the check mark and "Following" once something is saved.
+let spotifyGreen = NSColor(srgbRed: 29 / 255, green: 185 / 255, blue: 84 / 255, alpha: 1)
+
+let nowPlayingURL = "https://wfuv.org/playlist/now-playing"
+
+let websiteURL = URL(string: "https://paulcham.github.io/wfuv-menubar/")!
+let spotifyHelpURL = URL(string: "https://paulcham.github.io/wfuv-menubar/#spotify")!
+
+/// Spotify lets a personal app serve only five people, so each person who wants to save music
+/// registers their own and enters its Client ID in the menu. It's public, not a password.
+var spotifyClientID: String {
+    UserDefaults.standard.string(forKey: "spotifyClientID") ?? ""
+}
+let spotifyRedirectURI = "wfuv-menubar://callback"
+
+// MARK: - Now-playing feed
+
+struct NowPlayingResponse: Decodable {
+    struct Live: Decodable {
+        let artist: String?
+        let title: String?
+        let album: String?
+        let message: String?
+        let event_type: String?
+    }
+    let live: Live?
+}
+
+struct Track: Equatable {
+    var artist = ""
+    var title = ""
+    var album = ""
+    /// True for a station announcement rather than a song.
+    var isAnnouncement = false
+
+    var summary: String {
+        [artist, title].filter { !$0.isEmpty }.joined(separator: " – ")
+    }
+
+    init() {}
+
+    init(_ live: NowPlayingResponse.Live) {
+        artist = Track.clean(live.artist)
+        title = Track.clean(live.title)
+        album = Track.clean(live.album)
+        // Station announcements arrive as a message with no song attached.
+        if summary.isEmpty && live.event_type == "GENERICMSG" {
+            title = Track.clean(live.message)
+            isAnnouncement = true
+        }
+    }
+
+    private static func clean(_ text: String?) -> String {
+        var result = text ?? ""
+        let entities = [
+            ("&quot;", "\""), ("&#039;", "'"), ("&#39;", "'"),
+            ("&lt;", "<"), ("&gt;", ">"), ("&amp;", "&"),
+        ]
+        for (entity, character) in entities {
+            result = result.replacingOccurrences(of: entity, with: character)
+        }
+        return result.trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+}
+
+// MARK: - Streaming services
+
+enum StreamingService: String, CaseIterable {
+    case spotify, appleMusic
+
+    var name: String {
+        self == .spotify ? "Spotify" : "Apple Music"
+    }
+
+    /// The service's own app icon, as installed on this Mac, or a plain arrow if it isn't.
+    @MainActor
+    var icon: NSImage? {
+        let bundleID = self == .spotify ? "com.spotify.client" : "com.apple.Music"
+        guard let app = NSWorkspace.shared.urlForApplication(withBundleIdentifier: bundleID) else {
+            return NSImage(systemSymbolName: "arrow.up.forward.app", accessibilityDescription: name)
+        }
+        let icon = NSWorkspace.shared.icon(forFile: app.path)
+        icon.size = NSSize(width: 16, height: 16)
+        return icon
+    }
+
+    /// Opens a search in the service's app, or on its website if the app can't be opened.
+    @MainActor
+    func openSearch(for text: String) {
+        guard let query = text.addingPercentEncoding(withAllowedCharacters: .alphanumerics) else { return }
+        let addresses = self == .spotify
+            ? ["spotify:search:\(query)", "https://open.spotify.com/search/\(query)"]
+            : ["music://music.apple.com/search?term=\(query)", "https://music.apple.com/search?term=\(query)"]
+        for address in addresses {
+            if let url = URL(string: address), NSWorkspace.shared.open(url) { return }
+        }
+    }
+}
+
+/// What a dropdown row points to.
+struct MusicLink {
+    enum Kind: String {
+        case song, album
+        case artist = "musicArtist"
+    }
+    let kind: Kind
+    let artist: String
+    let name: String
+
+    var searchText: String {
+        kind == .artist ? artist : "\(artist) \(name)"
+    }
+}
+
+/// Finds the exact Apple Music page for a link using Apple's public catalog search.
+enum AppleMusicCatalog {
+    struct Response: Decodable { let results: [Item] }
+    struct Item: Decodable {
+        let artistName: String?
+        let trackName: String?
+        let collectionName: String?
+        let collectionArtistName: String?
+        let trackViewUrl: String?
+        let collectionViewUrl: String?
+        let artistLinkUrl: String?
+    }
+
+    static func findPage(for link: MusicLink, completion: @escaping (URL?) -> Void) {
+        var parts = URLComponents(string: "https://itunes.apple.com/search")!
+        parts.queryItems = [
+            URLQueryItem(name: "media", value: "music"),
+            URLQueryItem(name: "entity", value: link.kind.rawValue),
+            URLQueryItem(name: "limit", value: "25"),
+            URLQueryItem(name: "country", value: Locale.current.region?.identifier ?? "US"),
+            URLQueryItem(name: "term", value: link.searchText),
+        ]
+        let request = URLRequest(url: parts.url!, timeoutInterval: 4)
+        URLSession.shared.dataTask(with: request) { data, _, _ in
+            let items = data.flatMap { try? JSONDecoder().decode(Response.self, from: $0) }?.results ?? []
+            let page = bestMatch(for: link, in: items)
+            DispatchQueue.main.async { completion(page) }
+        }.resume()
+    }
+
+    private static func bestMatch(for link: MusicLink, in items: [Item]) -> URL? {
+        func name(_ item: Item) -> String? {
+            switch link.kind {
+            case .song: return item.trackName
+            case .album: return item.collectionName
+            case .artist: return item.artistName
+            }
+        }
+        // Only accept the right artist, so covers and karaoke versions are skipped.
+        let matches = items.filter {
+            simplify($0.artistName) == simplify(link.artist) && simplify(name($0)) == simplify(link.name)
+        }
+        // Prefer the artist's own release over a compilation.
+        let best = matches.first { $0.collectionArtistName == nil } ?? matches.first
+        let address: String?
+        switch link.kind {
+        case .song: address = best?.trackViewUrl
+        case .album: address = best?.collectionViewUrl
+        case .artist: address = best?.artistLinkUrl
+        }
+        return address.flatMap { URL(string: $0) }
+    }
+}
+
+/// Strips case, accents and punctuation so names can be compared across services.
+func simplify(_ text: String?) -> String {
+    var result = (text ?? "").folding(options: [.caseInsensitive, .diacriticInsensitive], locale: nil)
+    result = result.replacingOccurrences(of: "&", with: "and")
+    if result.hasPrefix("the ") { result.removeFirst(4) }
+    return result.filter { $0.isLetter || $0.isNumber }
+}
+
+/// The title without endings such as " - Remastered 2011" or " (feat. Someone)".
+func baseTitle(_ title: String) -> String {
+    let cuts = [" - ", " (", " ["].compactMap { title.range(of: $0)?.lowerBound }
+    guard let cut = cuts.min() else { return title }
+    return String(title[..<cut])
+}
+
+/// Treats a deluxe or remastered edition as the same album.
+func isSameAlbum(_ first: String, _ second: String) -> Bool {
+    simplify(baseTitle(first)) == simplify(baseTitle(second))
+}
+
+// MARK: - Spotify account
+
+struct SpotifyMatch {
+    let uri: String
+    let artistURI: String
+    let albumURI: String
+    let albumName: String
+    let isCompilation: Bool
+}
+
+enum SpotifyError: LocalizedError {
+    case notConnected
+    case badClientID
+    case signInFailed(String)
+    case status(Int)
+
+    var errorDescription: String? {
+        switch self {
+        case .notConnected:
+            return "Your Spotify sign-in has expired. Choose Connect Spotify in the menu to sign in again."
+        case .badClientID:
+            return "That doesn't look like a Client ID. It's 32 letters and numbers, "
+                + "shown on your app's page at developer.spotify.com."
+        case .signInFailed(let reason):
+            return "Spotify sign-in didn't finish: \(reason)"
+        case .status(403):
+            return "Spotify refused the request. On developer.spotify.com, check that your account is listed "
+                + "under User Management for this app, and that the app's owner has Premium."
+        case .status(429):
+            return "Spotify is limiting requests right now. Try again in a minute."
+        case .status(let code):
+            return "Spotify returned an error (\(code)). Try again in a minute."
+        }
+    }
+}
+
+/// Signs in to Spotify, finds songs, and adds them to or removes them from Liked Songs.
+@MainActor
+final class SpotifyAccount {
+    private struct TokenResponse: Decodable {
+        let access_token: String
+        let refresh_token: String?
+        let expires_in: Double
+        let scope: String?
+    }
+    private struct SearchResponse: Decodable {
+        struct Tracks: Decodable { let items: [Item] }
+        struct Artist: Decodable { let name: String; let uri: String }
+        struct Album: Decodable { let name: String; let uri: String; let album_type: String? }
+        struct Item: Decodable {
+            let name: String
+            let uri: String
+            let artists: [Artist]
+            let album: Album
+        }
+        let tracks: Tracks
+    }
+
+    private var refreshToken: String?
+    private var accessToken: String?
+    private var accessTokenExpires = Date.distantPast
+    private var refreshTask: Task<String, Error>?
+    private var pendingVerifier: String?
+    private var pendingState = ""
+
+    private static let scopes = "user-library-read user-library-modify user-follow-read user-follow-modify"
+
+    var isConnected: Bool { refreshToken != nil }
+
+    /// False for a sign-in made before this app asked for permission to follow artists.
+    var canFollowArtists: Bool {
+        (UserDefaults.standard.string(forKey: "spotifyScopes") ?? "").contains("user-follow-modify")
+    }
+
+    // MARK: Sign-in
+
+    func loadSavedSignIn() {
+        refreshToken = Keychain.read()
+    }
+
+    func startSignIn() {
+        let verifier = randomText()
+        pendingVerifier = verifier
+        pendingState = randomText()
+        let challenge = base64URL(Data(SHA256.hash(data: Data(verifier.utf8))))
+
+        var parts = URLComponents(string: "https://accounts.spotify.com/authorize")!
+        parts.queryItems = [
+            URLQueryItem(name: "client_id", value: spotifyClientID),
+            URLQueryItem(name: "response_type", value: "code"),
+            URLQueryItem(name: "redirect_uri", value: spotifyRedirectURI),
+            URLQueryItem(name: "scope", value: Self.scopes),
+            URLQueryItem(name: "state", value: pendingState),
+            URLQueryItem(name: "code_challenge_method", value: "S256"),
+            URLQueryItem(name: "code_challenge", value: challenge),
+        ]
+        NSWorkspace.shared.open(parts.url!)
+    }
+
+    /// Handles Spotify sending the browser back to the app after sign-in.
+    func finishSignIn(with url: URL) async throws {
+        let items = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems ?? []
+        func value(_ name: String) -> String? { items.first { $0.name == name }?.value }
+
+        // Ignore anything that isn't the answer to a sign-in this app just started.
+        guard let verifier = pendingVerifier, value("state") == pendingState else { return }
+        pendingVerifier = nil
+        guard let code = value("code") else {
+            throw SpotifyError.signInFailed(value("error") ?? "no code was returned")
+        }
+        _ = try await requestToken([
+            "grant_type": "authorization_code",
+            "code": code,
+            "redirect_uri": spotifyRedirectURI,
+            "client_id": spotifyClientID,
+            "code_verifier": verifier,
+        ])
+    }
+
+    func disconnect() {
+        refreshToken = nil
+        accessToken = nil
+        Keychain.delete()
+    }
+
+    private func validToken() async throws -> String {
+        if let accessToken, accessTokenExpires > Date() { return accessToken }
+        if let refreshTask { return try await refreshTask.value }
+        guard let refreshToken else { throw SpotifyError.notConnected }
+
+        let task = Task {
+            try await requestToken([
+                "grant_type": "refresh_token",
+                "refresh_token": refreshToken,
+                "client_id": spotifyClientID,
+            ])
+        }
+        refreshTask = task
+        defer { refreshTask = nil }
+        return try await task.value
+    }
+
+    private func requestToken(_ fields: [String: String]) async throws -> String {
+        var request = URLRequest(url: URL(string: "https://accounts.spotify.com/api/token")!, timeoutInterval: 15)
+        request.httpMethod = "POST"
+        request.setValue("application/x-www-form-urlencoded", forHTTPHeaderField: "Content-Type")
+        request.httpBody = fields
+            .map { "\($0.key)=\($0.value.addingPercentEncoding(withAllowedCharacters: .alphanumerics) ?? "")" }
+            .joined(separator: "&")
+            .data(using: .utf8)
+
+        let (data, response) = try await URLSession.shared.data(for: request)
+        let status = (response as? HTTPURLResponse)?.statusCode ?? 0
+        guard status == 200 else {
+            if fields["grant_type"] == "refresh_token" && status == 400 {
+                disconnect()
+                throw SpotifyError.notConnected
+            }
+            throw SpotifyError.status(status)
+        }
+        let token = try JSONDecoder().decode(TokenResponse.self, from: data)
+        accessToken = token.access_token
+        accessTokenExpires = Date().addingTimeInterval(token.expires_in - 60)
+        if let scope = token.scope {
+            UserDefaults.standard.set(scope, forKey: "spotifyScopes")
+        }
+        if let newRefreshToken = token.refresh_token {
+            refreshToken = newRefreshToken
+            Keychain.save(newRefreshToken)
+        }
+        return token.access_token
+    }
+
+    // MARK: Songs
+
+    func findSong(_ track: Track) async throws -> SpotifyMatch? {
+        let searches = ["track:\"\(track.title)\" artist:\"\(track.artist)\"", "\(track.artist) \(track.title)"]
+        for search in searches {
+            let data = try await send("GET", "/search", [
+                URLQueryItem(name: "type", value: "track"),
+                URLQueryItem(name: "limit", value: "10"),
+                URLQueryItem(name: "q", value: search),
+            ])
+            let items = try JSONDecoder().decode(SearchResponse.self, from: data).tracks.items
+            if let match = bestMatch(for: track, in: items) { return match }
+        }
+        return nil
+    }
+
+    func isSaved(_ uri: String) async throws -> Bool {
+        let data = try await send("GET", "/me/library/contains", [URLQueryItem(name: "uris", value: uri)])
+        return try JSONDecoder().decode([Bool].self, from: data).first ?? false
+    }
+
+    func setSaved(_ saved: Bool, uri: String) async throws {
+        _ = try await send(saved ? "PUT" : "DELETE", "/me/library", [URLQueryItem(name: "uris", value: uri)])
+    }
+
+    /// Picks the right recording, or nothing: better no like button than liking the wrong song.
+    private func bestMatch(for track: Track, in items: [SearchResponse.Item]) -> SpotifyMatch? {
+        let wantedTitle = simplify(track.title)
+        let wantedBase = simplify(baseTitle(track.title))
+        let wantedArtist = simplify(track.artist)
+        let otherVersions = ["live", "remix", "karaoke", "cover", "instrumental", "demo", "acoustic"]
+
+        var best: (score: Int, match: SpotifyMatch)?
+        for item in items {
+            let exactArtist = item.artists.first { simplify($0.name) == wantedArtist }
+            // WFUV sometimes lists guests with the artist, as in "Artist feat. Someone".
+            let leadArtist = item.artists.first.flatMap { lead -> SearchResponse.Artist? in
+                let name = simplify(lead.name)
+                return name.count > 2 && wantedArtist.hasPrefix(name) ? lead : nil
+            }
+            guard let artist = exactArtist ?? leadArtist else { continue }
+
+            let exactTitle = simplify(item.name) == wantedTitle
+            guard exactTitle || simplify(baseTitle(item.name)) == wantedBase else { continue }
+            if !exactTitle {
+                let extra = item.name.dropFirst(baseTitle(item.name).count).lowercased()
+                if otherVersions.contains(where: { extra.contains($0) && !track.title.lowercased().contains($0) }) {
+                    continue
+                }
+            }
+
+            let isCompilation = item.album.album_type == "compilation"
+            var score = 0
+            if !track.album.isEmpty && isSameAlbum(item.album.name, track.album) { score += 4 }
+            if exactTitle { score += 2 }
+            if !isCompilation { score += 1 }
+            if score > (best?.score ?? -1) {
+                best = (score, SpotifyMatch(
+                    uri: item.uri, artistURI: artist.uri, albumURI: item.album.uri,
+                    albumName: item.album.name, isCompilation: isCompilation))
+            }
+        }
+        return best?.match
+    }
+
+    private func send(_ method: String, _ path: String, _ query: [URLQueryItem]) async throws -> Data {
+        for attempt in 1...2 {
+            let token = try await validToken()
+            var parts = URLComponents(string: "https://api.spotify.com/v1" + path)!
+            parts.queryItems = query
+            var request = URLRequest(url: parts.url!, timeoutInterval: 10)
+            request.httpMethod = method
+            request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
+            if method != "GET" { request.httpBody = Data() }
+
+            let (data, response) = try await URLSession.shared.data(for: request)
+            let status = (response as? HTTPURLResponse)?.statusCode ?? 0
+            if status == 401 && attempt == 1 {
+                accessToken = nil
+                continue
+            }
+            guard (200..<300).contains(status) else { throw SpotifyError.status(status) }
+            return data
+        }
+        throw SpotifyError.status(401)
+    }
+
+    private func randomText() -> String {
+        base64URL(Data((0..<48).map { _ in UInt8.random(in: 0...255) }))
+    }
+
+    private func base64URL(_ data: Data) -> String {
+        data.base64EncodedString()
+            .replacingOccurrences(of: "+", with: "-")
+            .replacingOccurrences(of: "/", with: "_")
+            .replacingOccurrences(of: "=", with: "")
+    }
+}
+
+/// Keeps the Spotify sign-in in the Mac's keychain.
+enum Keychain {
+    private static let item: [String: Any] = [
+        kSecClass as String: kSecClassGenericPassword,
+        kSecAttrService as String: "WFUV Menu Bar",
+        kSecAttrAccount as String: "Spotify sign-in",
+    ]
+
+    static func read() -> String? {
+        var query = item
+        query[kSecReturnData as String] = true
+        var result: CFTypeRef?
+        guard SecItemCopyMatching(query as CFDictionary, &result) == errSecSuccess,
+              let data = result as? Data else { return nil }
+        return String(data: data, encoding: .utf8)
+    }
+
+    static func save(_ text: String) {
+        let value: [String: Any] = [kSecValueData as String: Data(text.utf8)]
+        if SecItemUpdate(item as CFDictionary, value as CFDictionary) == errSecItemNotFound {
+            SecItemAdd(item.merging(value) { $1 } as CFDictionary, nil)
+        }
+    }
+
+    static func delete() {
+        SecItemDelete(item as CFDictionary)
+    }
+}
+
+// MARK: - Menu bar lettering
+
+/// Draws "WFUV" in block letters, 10 points tall. Each letter is its width and its outline.
+func makeLettering(color: NSColor) -> NSImage {
+    let letters: [(width: CGFloat, outline: [(CGFloat, CGFloat)])] = [
+        (11.6, [(0, 0), (2.7, 0), (3.6, 5.9), (4.6, 0), (7, 0), (8, 5.9), (8.9, 0), (11.6, 0),
+                (9.6, 10), (6.8, 10), (5.8, 4.8), (4.8, 10), (2, 10)]),
+        (6.2, [(0, 0), (6.2, 0), (6.2, 2.4), (2.6, 2.4), (2.6, 4), (5.5, 4), (5.5, 6.4),
+               (2.6, 6.4), (2.6, 10), (0, 10)]),
+        (7.4, [(0, 0), (2.6, 0), (2.6, 7.6), (4.8, 7.6), (4.8, 0), (7.4, 0), (7.4, 8.8),
+               (6.2, 10), (1.2, 10), (0, 8.8)]),
+        (8.2, [(0, 0), (2.8, 0), (4.1, 6.2), (5.4, 0), (8.2, 0), (5.6, 10), (2.6, 10)]),
+    ]
+    let gap: CGFloat = 1.1
+    let width = letters.reduce(-gap) { $0 + $1.width + gap }
+
+    let image = NSImage(size: NSSize(width: width, height: 10), flipped: true) { _ in
+        color.setFill()
+        var x: CGFloat = 0
+        for letter in letters {
+            let path = NSBezierPath()
+            for (index, point) in letter.outline.enumerated() {
+                let position = NSPoint(x: x + point.0, y: point.1)
+                if index == 0 { path.move(to: position) } else { path.line(to: position) }
+            }
+            path.close()
+            path.fill()
+            x += letter.width + gap
+        }
+        return true
+    }
+    image.accessibilityDescription = "WFUV"
+    return image
+}
+
+// MARK: - Dropdown rows
+
+/// One row of the dropdown: label, value, a save or follow button, then the streaming service's icon.
+@MainActor
+final class SongRowView: NSView {
+    enum Action {
+        case none
+        case add(isSaved: Bool)
+        case follow(isFollowing: Bool)
+    }
+
+    var onOpen: @MainActor () -> Void = {}
+    var onAction: @MainActor () -> Void = {}
+
+    private static let margin: CGFloat = 14
+    private static let valueX: CGFloat = 66
+    private static let actionSpace: CGFloat = 76
+    private static let iconSize: CGFloat = 20
+    private static let longestValue: CGFloat = 320
+
+    private let labelField = NSTextField(labelWithString: "")
+    private let valueField = NSTextField(labelWithString: "")
+    private let addButton = MenuButton()
+    private let followButton = FollowButton()
+    private let serviceButton = MenuButton()
+    private var canOpen = false
+
+    override init(frame: NSRect) {
+        super.init(frame: frame)
+        autoresizingMask = [.width]
+
+        let size = NSFont.menuFont(ofSize: 0).pointSize
+        labelField.font = .systemFont(ofSize: size)
+        labelField.textColor = .secondaryLabelColor
+        valueField.lineBreakMode = .byTruncatingTail
+
+        for button in [addButton, serviceButton] {
+            button.isBordered = false
+            button.imagePosition = .imageOnly
+            button.imageScaling = .scaleProportionallyDown
+        }
+        for button in [addButton, followButton] {
+            button.target = self
+            button.action = #selector(actionClicked)
+        }
+        serviceButton.target = self
+        serviceButton.action = #selector(serviceClicked)
+        for view in [labelField, valueField, addButton, followButton, serviceButton] {
+            addSubview(view)
+        }
+    }
+
+    required init?(coder: NSCoder) { return nil }
+
+    func update(label: String, value: String, action: Action, icon: NSImage?, serviceName: String) {
+        let size = NSFont.menuFont(ofSize: 0).pointSize
+        canOpen = !value.isEmpty
+        labelField.stringValue = label
+        valueField.stringValue = canOpen ? value : "Not listed"
+        valueField.font = .systemFont(ofSize: size, weight: canOpen ? .semibold : .regular)
+        valueField.textColor = canOpen ? .labelColor : .tertiaryLabelColor
+        valueField.toolTip = canOpen ? value : nil
+
+        serviceButton.image = icon
+        serviceButton.isHidden = !canOpen
+        describe(serviceButton, as: "Open in \(serviceName)")
+
+        addButton.isHidden = true
+        followButton.isHidden = true
+        switch action {
+        case .none:
+            break
+        case .add(let isSaved):
+            addButton.isHidden = false
+            addButton.image = NSImage(
+                systemSymbolName: isSaved ? "checkmark.circle.fill" : "plus.circle", accessibilityDescription: nil)?
+                .withSymbolConfiguration(NSImage.SymbolConfiguration(pointSize: 15, weight: .regular))
+            addButton.contentTintColor = isSaved ? spotifyGreen : .secondaryLabelColor
+            describe(addButton, as: isSaved ? "Saved on \(serviceName). Click to remove." : "Save on \(serviceName)")
+        case .follow(let isFollowing):
+            followButton.isHidden = false
+            followButton.isFollowing = isFollowing
+            describe(followButton, as: isFollowing ? "Following. Click to unfollow." : "Follow on \(serviceName)")
+        }
+        needsLayout = true
+    }
+
+    /// The width that shows the whole value. The space for the button is always reserved,
+    /// so the menu doesn't change size when a button's state does.
+    var idealWidth: CGFloat {
+        let value = min(valueField.intrinsicContentSize.width.rounded(.up) + 4, Self.longestValue)
+        return Self.valueX + value + 12 + Self.actionSpace + 10 + Self.iconSize + Self.margin
+    }
+
+    override func layout() {
+        super.layout()
+        func place(_ view: NSView, x: CGFloat, width: CGFloat, height: CGFloat) {
+            view.frame = NSRect(x: x, y: ((bounds.height - height) / 2).rounded(), width: width, height: height)
+        }
+        let iconX = bounds.width - Self.margin - Self.iconSize
+        let actionRight = iconX - 10
+        let textHeight = valueField.intrinsicContentSize.height
+
+        place(labelField, x: Self.margin, width: Self.valueX - Self.margin, height: textHeight)
+        place(valueField, x: Self.valueX, width: max(0, actionRight - Self.actionSpace - 12 - Self.valueX), height: textHeight)
+        place(addButton, x: actionRight - Self.iconSize, width: Self.iconSize, height: Self.iconSize)
+        place(followButton, x: actionRight - followButton.idealWidth, width: followButton.idealWidth, height: 20)
+        place(serviceButton, x: iconX, width: Self.iconSize, height: Self.iconSize)
+    }
+
+    /// Clicking the text opens the page too, the same as clicking the icon.
+    override func mouseUp(with event: NSEvent) {
+        if canOpen && bounds.contains(convert(event.locationInWindow, from: nil)) { onOpen() }
+    }
+
+    @objc private func actionClicked() { onAction() }
+    @objc private func serviceClicked() { onOpen() }
+
+    private func describe(_ button: NSButton, as text: String) {
+        button.toolTip = text
+        button.setAccessibilityLabel(text)
+    }
+}
+
+/// A button that responds to the first click inside a menu.
+class MenuButton: NSButton {
+    override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
+}
+
+/// An outlined "Follow" button that turns green and reads "Following".
+final class FollowButton: MenuButton {
+    var isFollowing = false {
+        didSet { needsDisplay = true }
+    }
+
+    private var text: NSAttributedString {
+        let color = isFollowing ? spotifyGreen : NSColor.labelColor
+        return NSAttributedString(string: isFollowing ? "Following" : "Follow", attributes: [
+            .font: NSFont.systemFont(ofSize: 11, weight: .semibold),
+            .foregroundColor: isHighlighted ? color.withAlphaComponent(0.5) : color,
+        ])
+    }
+
+    var idealWidth: CGFloat { text.size().width.rounded(.up) + 18 }
+
+    override func draw(_ dirtyRect: NSRect) {
+        let outline = NSBezierPath(
+            roundedRect: bounds.insetBy(dx: 0.5, dy: 0.5), xRadius: bounds.height / 2, yRadius: bounds.height / 2)
+        (isFollowing ? spotifyGreen : NSColor.secondaryLabelColor).setStroke()
+        outline.stroke()
+        let size = text.size()
+        text.draw(at: NSPoint(x: (bounds.width - size.width) / 2, y: (bounds.height - size.height) / 2))
+    }
+}
+
+// MARK: - App
+
+@MainActor
+final class AppDelegate: NSObject, NSApplicationDelegate {
+    private let statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
+    private let player = AVPlayer()
+
+    private let headerItem = NSMenuItem(title: "", action: nil, keyEquivalent: "")
+    private let songItem = NSMenuItem()
+    private let artistItem = NSMenuItem()
+    private let albumItem = NSMenuItem()
+    private let songRow = SongRowView(frame: NSRect(x: 0, y: 0, width: 320, height: 26))
+    private let artistRow = SongRowView(frame: NSRect(x: 0, y: 0, width: 320, height: 26))
+    private let albumRow = SongRowView(frame: NSRect(x: 0, y: 0, width: 320, height: 26))
+    private let spotifyStatusItem = NSMenuItem(
+        title: "", action: #selector(AppDelegate.spotifyStatusClicked), keyEquivalent: "")
+    private let disconnectItem = NSMenuItem(
+        title: "Disconnect Spotify", action: #selector(AppDelegate.disconnectSpotify), keyEquivalent: "")
+    private let playItem = NSMenuItem(title: "", action: #selector(AppDelegate.togglePlay), keyEquivalent: "p")
+
+    private let playingLogo = makeLettering(color: wfuvRed)
+    private let pausedLogo: NSImage = {
+        // A template image follows the menu bar's own black or white.
+        let image = makeLettering(color: .black)
+        image.isTemplate = true
+        return image
+    }()
+
+    private var service = StreamingService.spotify
+    private var serviceIcon: NSImage?
+    private var serviceItems: [NSMenuItem] = []
+
+    private enum LookupState {
+        case checking, notFound, found
+        case failed(Error)
+    }
+    private let spotify = SpotifyAccount()
+    private var spotifyMatch: SpotifyMatch?
+    private var lookupState = LookupState.checking
+    /// Spotify addresses of the current song, artist and album that are already in the library.
+    private var savedURIs: Set<String> = []
+    private var pendingURIs: Set<String> = []
+    private var flashText: String?
+
+    private var track = Track()
+    private var lastFeedSuccess = Date.distantPast
+    private var wantsToPlay = false
+    private var notPlayingSince: Date?
+    private var streamIndex = 0
+    private var playerObservation: NSKeyValueObservation?
+
+    func applicationDidFinishLaunching(_ notification: Notification) {
+        let savedService = UserDefaults.standard.string(forKey: "streamingService")
+            .flatMap(StreamingService.init(rawValue:))
+        buildMenu()
+        use(savedService ?? .spotify)
+        setUpMediaKeys()
+
+        playerObservation = player.observe(\.timeControlStatus) { [weak self] _, _ in
+            DispatchQueue.main.async { self?.render() }
+        }
+
+        let feedTimer = Timer(timeInterval: 10, target: self, selector: #selector(fetchNowPlaying),
+                              userInfo: nil, repeats: true)
+        let watchdog = Timer(timeInterval: 3, target: self, selector: #selector(checkStream),
+                             userInfo: nil, repeats: true)
+        RunLoop.main.add(feedTimer, forMode: .common)
+        RunLoop.main.add(watchdog, forMode: .common)
+
+        NSWorkspace.shared.notificationCenter.addObserver(
+            self, selector: #selector(didWake), name: NSWorkspace.didWakeNotification, object: nil)
+
+        play()
+
+        DispatchQueue.main.async {
+            self.spotify.loadSavedSignIn()
+            self.lookUpOnSpotify()
+            if savedService == nil { self.askForService() }
+        }
+    }
+
+    // MARK: Streaming service
+
+    private func askForService() {
+        let alert = NSAlert()
+        alert.messageText = "Which streaming service do you use?"
+        alert.informativeText = "WFUV will open songs, artists and albums there. "
+            + "You can change this any time under Streaming Service in the menu."
+        for service in StreamingService.allCases {
+            alert.addButton(withTitle: service.name)
+        }
+        NSApp.activate(ignoringOtherApps: true)
+        let choice = alert.runModal() == .alertFirstButtonReturn ? StreamingService.spotify : .appleMusic
+        UserDefaults.standard.set(choice.rawValue, forKey: "streamingService")
+        use(choice)
+    }
+
+    @objc func chooseService(_ sender: NSMenuItem) {
+        guard let choice = (sender.representedObject as? String).flatMap(StreamingService.init(rawValue:)) else { return }
+        UserDefaults.standard.set(choice.rawValue, forKey: "streamingService")
+        use(choice)
+    }
+
+    private func use(_ newService: StreamingService) {
+        service = newService
+        serviceIcon = newService.icon
+        for item in serviceItems {
+            item.state = item.representedObject as? String == newService.rawValue ? .on : .off
+        }
+        lookUpOnSpotify()
+    }
+
+    private func open(_ kind: MusicLink.Kind) {
+        statusItem.menu?.cancelTracking()
+        let name: String
+        switch kind {
+        case .song: name = track.title
+        case .artist: name = track.artist
+        case .album: name = albumToShow
+        }
+        let link = MusicLink(kind: kind, artist: track.artist, name: name)
+        guard service == .appleMusic else {
+            if let page = spotifyPage(for: link), NSWorkspace.shared.open(page) { return }
+            service.openSearch(for: link.searchText)
+            return
+        }
+        AppleMusicCatalog.findPage(for: link) { page in
+            if let page, var parts = URLComponents(url: page, resolvingAgainstBaseURL: false) {
+                parts.scheme = "music"  // Opens the Music app rather than the browser.
+                if let url = parts.url, NSWorkspace.shared.open(url) { return }
+            }
+            StreamingService.appleMusic.openSearch(for: link.searchText)
+        }
+    }
+
+    // MARK: Saving to Spotify
+
+    /// Spotify sends the browser back here after sign-in.
+    func application(_ application: NSApplication, open urls: [URL]) {
+        guard let url = urls.first(where: { $0.scheme == "wfuv-menubar" }) else { return }
+        Task {
+            do {
+                try await spotify.finishSignIn(with: url)
+                if spotify.isConnected { flash("Spotify connected") }
+            } catch {
+                show(error)
+            }
+            lookUpOnSpotify()
+        }
+    }
+
+    @objc func spotifyStatusClicked() {
+        guard spotify.isConnected else {
+            if spotifyClientID.isEmpty { enterClientID() } else { spotify.startSignIn() }
+            return
+        }
+        if case .failed(let error) = lookupState {
+            show(error)
+            lookUpOnSpotify()
+        }
+    }
+
+    /// Asks for the person's own Spotify Client ID, then starts signing in.
+    @objc func enterClientID() {
+        let field = NSTextField(frame: NSRect(x: 0, y: 0, width: 280, height: 24))
+        field.placeholderString = "Client ID"
+        field.stringValue = spotifyClientID
+
+        let alert = NSAlert()
+        alert.messageText = "Enter your Spotify Client ID"
+        alert.informativeText = "Saving songs, artists and albums needs a free Client ID from Spotify "
+            + "and a Premium account. It takes about five minutes to set up."
+        alert.accessoryView = field
+        alert.addButton(withTitle: "Connect")
+        alert.addButton(withTitle: "Cancel")
+        alert.addButton(withTitle: "How to Get One")
+        alert.window.initialFirstResponder = field
+        NSApp.activate(ignoringOtherApps: true)
+
+        switch alert.runModal() {
+        case .alertFirstButtonReturn:
+            let clientID = field.stringValue.trimmingCharacters(in: .whitespacesAndNewlines)
+            guard clientID.count == 32, clientID.allSatisfy(\.isHexDigit) else {
+                show(SpotifyError.badClientID)
+                return
+            }
+            if clientID != spotifyClientID { spotify.disconnect() }
+            UserDefaults.standard.set(clientID, forKey: "spotifyClientID")
+            lookUpOnSpotify()
+            spotify.startSignIn()
+        case .alertThirdButtonReturn:
+            NSWorkspace.shared.open(spotifyHelpURL)
+        default:
+            break
+        }
+    }
+
+    private func followOrUnfollowArtist() {
+        guard spotify.canFollowArtists else {
+            // This sign-in predates the permission to follow artists, so ask for it now.
+            statusItem.menu?.cancelTracking()
+            spotify.startSignIn()
+            return
+        }
+        toggleSaved(spotifyMatch?.artistURI)
+    }
+
+    @objc func disconnectSpotify() {
+        spotify.disconnect()
+        spotifyMatch = nil
+        render()
+    }
+
+    /// Finds the current song on Spotify, and whether it, its artist and its album are already saved.
+    private func lookUpOnSpotify() {
+        spotifyMatch = nil
+        savedURIs = []
+        lookupState = .checking
+        render()
+        guard service == .spotify, spotify.isConnected, !track.isAnnouncement,
+              !track.artist.isEmpty, !track.title.isEmpty else { return }
+
+        let song = track
+        Task {
+            var match: SpotifyMatch?
+            var saved: Set<String> = []
+            var state = LookupState.notFound
+            do {
+                match = try await spotify.findSong(song)
+                if let match {
+                    var uris = [match.uri, match.albumURI]
+                    if spotify.canFollowArtists { uris.append(match.artistURI) }
+                    for uri in uris {
+                        if try await spotify.isSaved(uri) { saved.insert(uri) }
+                    }
+                    state = .found
+                }
+            } catch {
+                state = .failed(error)
+            }
+            guard song == track else { return }  // The next song has already started.
+            spotifyMatch = match
+            savedURIs = saved
+            lookupState = state
+            render()
+        }
+    }
+
+    /// Saves or removes right away in the menu, and changes it back if Spotify says no.
+    private func toggleSaved(_ uri: String?) {
+        guard let uri, !pendingURIs.contains(uri) else { return }
+        let save = !savedURIs.contains(uri)
+        pendingURIs.insert(uri)
+        mark(uri, saved: save)
+        Task {
+            do {
+                try await spotify.setSaved(save, uri: uri)
+                pendingURIs.remove(uri)
+            } catch {
+                pendingURIs.remove(uri)
+                mark(uri, saved: !save)
+                statusItem.menu?.cancelTracking()
+                show(error)
+            }
+        }
+    }
+
+    private func mark(_ uri: String, saved: Bool) {
+        if saved { savedURIs.insert(uri) } else { savedURIs.remove(uri) }
+        render()
+    }
+
+    /// The Spotify album, but only if it's the one shown in the menu.
+    private var albumURI: String? {
+        guard let match = spotifyMatch, !albumToShow.isEmpty,
+              isSameAlbum(match.albumName, albumToShow) else { return nil }
+        return match.albumURI
+    }
+
+    private func spotifyPage(for link: MusicLink) -> URL? {
+        guard let match = spotifyMatch else { return nil }
+        switch link.kind {
+        case .song: return URL(string: match.uri)
+        case .artist: return URL(string: match.artistURI)
+        case .album:
+            return albumURI.flatMap { URL(string: $0) }
+        }
+    }
+
+    /// WFUV's album name, or Spotify's when WFUV doesn't send one.
+    private var albumToShow: String {
+        if track.album.isEmpty, service == .spotify, let match = spotifyMatch, !match.isCompilation {
+            return match.albumName
+        }
+        return track.album
+    }
+
+    /// The only Spotify item outside the rows: connecting, or a problem to look at.
+    private func renderSpotifyStatus(visible: Bool) {
+        disconnectItem.isHidden = !spotify.isConnected
+        spotifyStatusItem.isHidden = true
+        guard service == .spotify else { return }
+
+        if !spotify.isConnected {
+            spotifyStatusItem.title = "Connect Spotify to Save Music…"
+            spotifyStatusItem.isHidden = false
+        } else if visible, case .failed = lookupState {
+            spotifyStatusItem.title = "Can't Reach Spotify…"
+            spotifyStatusItem.isHidden = false
+        }
+    }
+
+    /// Shows a short confirmation in the menu bar, then goes back to the song.
+    private func flash(_ text: String) {
+        flashText = text
+        render()
+        DispatchQueue.main.asyncAfter(deadline: .now() + 2) {
+            self.flashText = nil
+            self.render()
+        }
+    }
+
+    private func show(_ error: Error) {
+        render()
+        let alert = NSAlert()
+        alert.messageText = "Spotify"
+        alert.informativeText = error.localizedDescription
+        NSApp.activate(ignoringOtherApps: true)
+        alert.runModal()
+    }
+
+    // MARK: Playback
+
+    @objc func togglePlay() {
+        wantsToPlay ? pause() : play()
+    }
+
+    private func play() {
+        wantsToPlay = true
+        connect()
+        fetchNowPlaying()
+    }
+
+    private func pause() {
+        wantsToPlay = false
+        notPlayingSince = nil
+        player.pause()
+        // Drop the connection so pressing play rejoins the live broadcast.
+        player.replaceCurrentItem(with: nil)
+        render()
+    }
+
+    private func connect() {
+        notPlayingSince = Date()
+        player.replaceCurrentItem(with: AVPlayerItem(url: streamURLs[streamIndex]))
+        player.play()
+        render()
+    }
+
+    /// Reconnects if the stream fails, ends or stays silent, for example after Wi-Fi drops.
+    @objc private func checkStream() {
+        guard wantsToPlay else { return }
+        if player.timeControlStatus == .playing {
+            notPlayingSince = nil
+            return
+        }
+        let since = notPlayingSince ?? Date()
+        notPlayingSince = since
+        let waited = Date().timeIntervalSince(since)
+        let failed = player.currentItem?.status == .failed
+        if (failed && waited > 2) || waited > 15 {
+            streamIndex = (streamIndex + 1) % streamURLs.count
+            connect()
+        }
+    }
+
+    @objc private func didWake() {
+        if wantsToPlay {
+            play()
+        }
+    }
+
+    // MARK: Now playing
+
+    @objc private func fetchNowPlaying() {
+        guard wantsToPlay else { return }
+        // The same 15-second cache window WFUV's own player uses, to go easy on their site.
+        let window = Int(Date().timeIntervalSince1970 / 15)
+        guard let url = URL(string: "\(nowPlayingURL)?t=\(window)") else { return }
+        let request = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 10)
+
+        URLSession.shared.dataTask(with: request) { [weak self] data, _, _ in
+            let live = data.flatMap { try? JSONDecoder().decode(NowPlayingResponse.self, from: $0) }?.live
+            DispatchQueue.main.async { self?.receive(live) }
+        }.resume()
+    }
+
+    private func receive(_ live: NowPlayingResponse.Live?) {
+        let previous = track
+        if let live {
+            lastFeedSuccess = Date()
+            track = Track(live)
+        } else if Date().timeIntervalSince(lastFeedSuccess) > 120 {
+            // Better to show nothing than a song that ended minutes ago.
+            track = Track()
+        }
+        if track != previous { lookUpOnSpotify() }
+        render()
+    }
+
+    // MARK: Menu bar
+
+    private func buildMenu() {
+        let menu = NSMenu()
+        menu.autoenablesItems = false
+        headerItem.isEnabled = false
+        menu.addItem(headerItem)
+        songRow.onOpen = { [weak self] in self?.open(.song) }
+        artistRow.onOpen = { [weak self] in self?.open(.artist) }
+        albumRow.onOpen = { [weak self] in self?.open(.album) }
+        songRow.onAction = { [weak self] in self?.toggleSaved(self?.spotifyMatch?.uri) }
+        artistRow.onAction = { [weak self] in self?.followOrUnfollowArtist() }
+        albumRow.onAction = { [weak self] in self?.toggleSaved(self?.albumURI) }
+        for (item, row) in [(songItem, songRow), (artistItem, artistRow), (albumItem, albumRow)] {
+            item.view = row
+            menu.addItem(item)
+        }
+        spotifyStatusItem.target = self
+        menu.addItem(spotifyStatusItem)
+        menu.addItem(.separator())
+        playItem.target = self
+        menu.addItem(playItem)
+        menu.addItem(.separator())
+
+        let serviceMenu = NSMenu()
+        for service in StreamingService.allCases {
+            let item = NSMenuItem(title: service.name, action: #selector(chooseService(_:)), keyEquivalent: "")
+            item.target = self
+            item.representedObject = service.rawValue
+            serviceItems.append(item)
+            serviceMenu.addItem(item)
+        }
+        let clientIDItem = NSMenuItem(
+            title: "Spotify Client ID…", action: #selector(enterClientID), keyEquivalent: "")
+        clientIDItem.target = self
+        serviceMenu.addItem(.separator())
+        serviceMenu.addItem(clientIDItem)
+        disconnectItem.target = self
+        serviceMenu.autoenablesItems = false
+        serviceMenu.addItem(disconnectItem)
+        let serviceItem = NSMenuItem(title: "Streaming Service", action: nil, keyEquivalent: "")
+        serviceItem.submenu = serviceMenu
+        menu.addItem(serviceItem)
+        menu.addItem(.separator())
+
+        let about = NSMenuItem(title: "About WFUV Menu Bar", action: #selector(showAbout), keyEquivalent: "")
+        about.target = self
+        menu.addItem(about)
+        let quit = NSMenuItem(title: "Quit WFUV Menu Bar", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
+        quit.target = NSApp
+        menu.addItem(quit)
+
+        statusItem.menu = menu
+        statusItem.autosaveName = "WFUV"
+        NSApp.mainMenu = makeEditMenu()
+    }
+
+    /// Never visible, but without an Edit menu, Command-V doesn't work in the Client ID box.
+    private func makeEditMenu() -> NSMenu {
+        let edit = NSMenu(title: "Edit")
+        edit.addItem(withTitle: "Cut", action: #selector(NSText.cut(_:)), keyEquivalent: "x")
+        edit.addItem(withTitle: "Copy", action: #selector(NSText.copy(_:)), keyEquivalent: "c")
+        edit.addItem(withTitle: "Paste", action: #selector(NSText.paste(_:)), keyEquivalent: "v")
+        edit.addItem(withTitle: "Select All", action: #selector(NSText.selectAll(_:)), keyEquivalent: "a")
+        let editItem = NSMenuItem()
+        editItem.submenu = edit
+        let main = NSMenu()
+        main.addItem(NSMenuItem())
+        main.addItem(editItem)
+        return main
+    }
+
+    @objc func showAbout() {
+        let credits = NSMutableAttributedString(
+            string: "An unofficial player made by a WFUV listener. Not affiliated with WFUV, "
+                + "Fordham University, Spotify or Apple.\n\n",
+            attributes: [.font: NSFont.systemFont(ofSize: 11), .foregroundColor: NSColor.labelColor])
+        credits.append(NSAttributedString(
+            string: "Website and updates",
+            attributes: [.font: NSFont.systemFont(ofSize: 11), .link: websiteURL]))
+        NSApp.activate(ignoringOtherApps: true)
+        NSApp.orderFrontStandardAboutPanel(options: [.credits: credits])
+    }
+
+    private func render() {
+        let isPlaying = wantsToPlay && player.timeControlStatus == .playing
+        let summary = track.summary
+
+        let barText: String
+        if let flashText {
+            barText = flashText
+        } else if !wantsToPlay {
+            barText = ""
+        } else if !isPlaying {
+            barText = "Connecting…"
+        } else {
+            barText = summary
+        }
+
+        if let button = statusItem.button {
+            button.image = wantsToPlay ? playingLogo : pausedLogo
+            button.imagePosition = barText.isEmpty ? .imageOnly : .imageLeading
+            button.title = barText.isEmpty ? "" : " " + shortened(barText)
+            button.toolTip = wantsToPlay && !summary.isEmpty ? summary : "WFUV 90.7"
+        }
+
+        let showsSong = isPlaying && !summary.isEmpty && !track.isAnnouncement
+        if !wantsToPlay {
+            headerItem.title = "Paused"
+        } else if !isPlaying {
+            headerItem.title = "Connecting…"
+        } else {
+            headerItem.title = summary.isEmpty ? "WFUV 90.7" : summary
+        }
+        headerItem.isHidden = showsSong
+        fillRows(visible: showsSong)
+        renderSpotifyStatus(visible: showsSong)
+        playItem.title = wantsToPlay ? "Pause" : "Play"
+
+        updateSystemNowPlaying()
+    }
+
+    private func fillRows(visible: Bool) {
+        var songAction = SongRowView.Action.none
+        var artistAction = SongRowView.Action.none
+        var albumAction = SongRowView.Action.none
+        if service == .spotify, spotify.isConnected, let match = spotifyMatch {
+            songAction = .add(isSaved: savedURIs.contains(match.uri))
+            artistAction = .follow(isFollowing: savedURIs.contains(match.artistURI))
+            if let albumURI {
+                albumAction = .add(isSaved: savedURIs.contains(albumURI))
+            }
+        }
+        songRow.update(label: "Song", value: track.title, action: songAction,
+                       icon: serviceIcon, serviceName: service.name)
+        artistRow.update(label: "Artist", value: track.artist, action: artistAction,
+                         icon: serviceIcon, serviceName: service.name)
+        albumRow.update(label: "Album", value: albumToShow, action: albumAction,
+                        icon: serviceIcon, serviceName: service.name)
+
+        let rows = [songRow, artistRow, albumRow]
+        let width = max(300, rows.map { $0.idealWidth }.max() ?? 0)
+        for row in rows where row.frame.width != width {
+            row.setFrameSize(NSSize(width: width, height: row.frame.height))
+        }
+        for item in [songItem, artistItem, albumItem] {
+            item.isHidden = !visible
+        }
+    }
+
+    private func shortened(_ text: String) -> String {
+        guard text.count > maxMenuBarCharacters else { return text }
+        return text.prefix(maxMenuBarCharacters - 1).trimmingCharacters(in: .whitespaces) + "…"
+    }
+
+    // MARK: Keyboard play/pause key and Control Center
+
+    private func setUpMediaKeys() {
+        let center = MPRemoteCommandCenter.shared()
+        center.playCommand.addTarget { [weak self] _ in
+            DispatchQueue.main.async { self?.play() }
+            return .success
+        }
+        center.pauseCommand.addTarget { [weak self] _ in
+            DispatchQueue.main.async { self?.pause() }
+            return .success
+        }
+        center.togglePlayPauseCommand.addTarget { [weak self] _ in
+            DispatchQueue.main.async { self?.togglePlay() }
+            return .success
+        }
+    }
+
+    private func updateSystemNowPlaying() {
+        let center = MPNowPlayingInfoCenter.default()
+        center.nowPlayingInfo = [
+            MPMediaItemPropertyTitle: track.title.isEmpty ? "WFUV 90.7" : track.title,
+            MPMediaItemPropertyArtist: track.artist,
+            MPMediaItemPropertyAlbumTitle: track.album,
+            MPNowPlayingInfoPropertyIsLiveStream: true,
+        ]
+        center.playbackState = wantsToPlay ? .playing : .paused
+    }
+}
+
+@main
+enum WFUVApp {
+    @MainActor
+    static func main() {
+        let app = NSApplication.shared
+        let delegate = AppDelegate()
+        app.delegate = delegate
+        app.setActivationPolicy(.accessory)
+        withExtendedLifetime(delegate) { app.run() }
+    }
+}
