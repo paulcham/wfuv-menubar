@@ -6,6 +6,7 @@ import AppKit
 import AVFoundation
 import CryptoKit
 import MediaPlayer
+import os
 import Security
 
 // MARK: - Settings you might want to change
@@ -13,7 +14,7 @@ import Security
 /// Longest text shown in the menu bar. The dropdown always shows it in full.
 let maxMenuBarCharacters = 45
 
-/// The stream WFUV publishes for other players, then the one its website uses as a backup.
+/// The 128 kbps stream WFUV publishes for other players, then the lighter 64 kbps one its website uses.
 let streamURLs = [
     URL(string: "https://onair.wfuv.org/onair-hi")!,
     URL(string: "https://onair.wfuv.org/onair-aacplus")!,
@@ -921,6 +922,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var wantsToPlay = false
     private var hasPlayed = false
     private var notPlayingSince: Date?
+    private var connectedAt = Date.distantPast
+    private var connectionHasPlayed = false
+    private var failedConnections = 0
+    private var recentDrops: [Date] = []
+    private var activity: NSObjectProtocol?
+    private let log = Logger(subsystem: "io.github.paulcham.wfuv-menubar", category: "stream")
     private var streamIndex = 0
     private var playerObservation: NSKeyValueObservation?
 
@@ -937,7 +944,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
         let feedTimer = Timer(timeInterval: 10, target: self, selector: #selector(fetchNowPlaying),
                               userInfo: nil, repeats: true)
-        let watchdog = Timer(timeInterval: 3, target: self, selector: #selector(checkStream),
+        let watchdog = Timer(timeInterval: 1, target: self, selector: #selector(checkStream),
                              userInfo: nil, repeats: true)
         RunLoop.main.add(feedTimer, forMode: .common)
         RunLoop.main.add(watchdog, forMode: .common)
@@ -949,6 +956,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
         NSWorkspace.shared.notificationCenter.addObserver(
             self, selector: #selector(didWake), name: NSWorkspace.didWakeNotification, object: nil)
+
+        for name in [NSNotification.Name.AVPlayerItemDidPlayToEndTime, .AVPlayerItemFailedToPlayToEndTime] {
+            NotificationCenter.default.addObserver(
+                self, selector: #selector(streamEnded(_:)), name: name, object: nil)
+        }
 
         // Never start playing without a click: the app also opens after installs and updates.
         render()
@@ -1327,6 +1339,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private func play() {
         wantsToPlay = true
         hasPlayed = true
+        streamIndex = 0
+        failedConnections = 0
+        recentDrops = []
+        if activity == nil {
+            // Stops macOS slowing the app down in the background. The Mac can still go to sleep.
+            activity = ProcessInfo.processInfo.beginActivity(
+                options: .userInitiatedAllowingIdleSystemSleep, reason: "Playing WFUV")
+        }
         connect()
         fetchNowPlaying()
     }
@@ -1337,31 +1357,74 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         player.pause()
         // Drop the connection so pressing play rejoins the live broadcast.
         player.replaceCurrentItem(with: nil)
+        if let activity { ProcessInfo.processInfo.endActivity(activity) }
+        activity = nil
         render()
     }
 
     private func connect() {
         notPlayingSince = Date()
-        player.replaceCurrentItem(with: AVPlayerItem(url: streamURLs[streamIndex]))
+        connectedAt = Date()
+        connectionHasPlayed = false
+        let item = AVPlayerItem(url: streamURLs[streamIndex])
+        // Keep as much as WFUV will send. Its server gives about 10 seconds up front, then
+        // sends live audio only as fast as it plays, so the cushion can't grow beyond that.
+        item.preferredForwardBufferDuration = 30
+        player.replaceCurrentItem(with: item)
         player.play()
         render()
     }
 
-    /// Reconnects if the stream fails, ends or stays silent, for example after Wi-Fi drops.
+    /// Runs every second and reconnects if the audio has stopped.
+    ///
+    /// A new connection comes with its own 10 seconds of audio, so once a stream has run dry,
+    /// reconnecting gets the music back sooner than waiting for the old connection to refill.
     @objc private func checkStream() {
         guard wantsToPlay else { return }
         if player.timeControlStatus == .playing {
             notPlayingSince = nil
+            connectionHasPlayed = true
+            if Date().timeIntervalSince(connectedAt) > 30 { failedConnections = 0 }
             return
         }
         let since = notPlayingSince ?? Date()
         notPlayingSince = since
         let waited = Date().timeIntervalSince(since)
-        let failed = player.currentItem?.status == .failed
-        if (failed && waited > 2) || waited > 15 {
-            streamIndex = (streamIndex + 1) % streamURLs.count
-            connect()
+
+        if player.currentItem?.status == .failed {
+            // Wait longer after each failure, so a station outage isn't met with constant retries.
+            let pause = min(30, 2 * pow(2, Double(failedConnections)))
+            if waited >= pause { reconnect(because: "connection failed") }
+        } else if waited >= (connectionHasPlayed ? 4 : 15) {
+            reconnect(because: connectionHasPlayed ? "ran out of audio" : "never started")
         }
+    }
+
+    /// The server closed the connection, or it broke. There's nothing to wait for.
+    @objc private func streamEnded(_ notification: Notification) {
+        DispatchQueue.main.async {
+            // A connection that dies right away is left to checkStream, which waits before retrying.
+            guard self.wantsToPlay, notification.object as? AVPlayerItem === self.player.currentItem,
+                  Date().timeIntervalSince(self.connectedAt) > 10 else { return }
+            self.reconnect(because: "connection closed")
+        }
+    }
+
+    private func reconnect(because reason: String) {
+        let lasted = Int(Date().timeIntervalSince(connectedAt))
+        let stream = streamURLs[streamIndex].lastPathComponent
+        let detail = player.currentItem?.error?.localizedDescription ?? "none"
+        log.notice("Reconnecting: \(reason, privacy: .public), \(stream, privacy: .public) after \(lasted)s, error: \(detail, privacy: .public)")
+
+        recentDrops = recentDrops.filter { Date().timeIntervalSince($0) < 300 } + [Date()]
+        if !connectionHasPlayed {
+            failedConnections += 1
+            streamIndex = (streamIndex + 1) % streamURLs.count
+        } else if recentDrops.count >= 3 {
+            // Three drops in five minutes: use the website's stream, which needs half the data.
+            streamIndex = 1
+        }
+        connect()
     }
 
     @objc private func didWake() {
