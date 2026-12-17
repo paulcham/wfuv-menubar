@@ -31,7 +31,7 @@ scripts/build.sh
 open build
 ```
 
-To build the app and the DMG together:
+To build the app and the DMG together (needs macOS 14 and Python 3.11 or later):
 
 ```
 scripts/make-dmg.sh 1.0.0

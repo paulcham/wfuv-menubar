@@ -8,7 +8,7 @@ scripts/build.sh "${1:-0.0.0}"
 
 # dmgbuild lays out the installer window. It goes in the build folder, not system-wide.
 python3 -m venv build/venv
-build/venv/bin/python -m pip install --quiet --disable-pip-version-check dmgbuild==1.6.7
+build/venv/bin/python -m pip install --quiet --disable-pip-version-check dmgbuild==2.0.0
 build/venv/bin/python -m dmgbuild -s scripts/dmg-settings.py "WFUV Menu Bar" build/WFUV-Menu-Bar.dmg
 hdiutil verify -quiet build/WFUV-Menu-Bar.dmg
 
