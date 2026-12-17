@@ -35,7 +35,7 @@ To build the app and the DMG together:
 scripts/make-dmg.sh 1.0.0
 ```
 
-Pushing a tag such as `v1.0.1` builds the DMG on GitHub and publishes it as a release.
+To publish a new version, create a release with a tag such as `v1.0.1` and attach the DMG. Keep the file name `WFUV-Menu-Bar.dmg`, because the website's download button points to it.
 
 ## What's where
 
