@@ -54,6 +54,6 @@ The app has no analytics and no server of its own. It connects to WFUV for the s
 
 ## Not affiliated
 
-This is a fan project. It isn't affiliated with or endorsed by WFUV, Fordham University, Spotify or Apple. If you love the station, [support it](https://wfuv.org/).
+This is a fan project. It isn't affiliated with or endorsed by WFUV, Fordham University, Spotify or Apple. If you love the station, [become a member or donate](https://wfuv.org/membership).
 
 The website uses the Archivo typeface, licensed under the [SIL Open Font License](docs/fonts/OFL.txt).

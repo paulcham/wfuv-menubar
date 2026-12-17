@@ -27,6 +27,9 @@ let spotifyGreen = NSColor(srgbRed: 29 / 255, green: 185 / 255, blue: 84 / 255, 
 
 let nowPlayingURL = "https://wfuv.org/playlist/now-playing"
 
+/// WFUV's membership page rather than the donation form itself, whose address changes.
+let supportURL = URL(string: "https://wfuv.org/membership")!
+
 let websiteURL = URL(string: "https://paulcham.github.io/wfuv-menubar/")!
 let spotifyHelpURL = URL(string: "https://paulcham.github.io/wfuv-menubar/#spotify")!
 
@@ -1449,6 +1452,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         menu.addItem(serviceItem)
         menu.addItem(.separator())
 
+        let support = NSMenuItem(title: "Support WFUV", action: #selector(openSupportPage), keyEquivalent: "")
+        support.target = self
+        support.toolTip = "Become a member or donate at wfuv.org"
+        menu.addItem(support)
+        menu.addItem(.separator())
+
         let about = NSMenuItem(title: "About WFUV Menu Bar", action: #selector(showAbout), keyEquivalent: "")
         about.target = self
         menu.addItem(about)
@@ -1476,6 +1485,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         main.addItem(NSMenuItem())
         main.addItem(editItem)
         return main
+    }
+
+    @objc func openSupportPage() {
+        NSWorkspace.shared.open(supportURL)
     }
 
     @objc func showAbout() {
