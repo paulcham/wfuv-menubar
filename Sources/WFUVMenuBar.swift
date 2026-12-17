@@ -930,6 +930,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var track = Track()
     private var lastFeedSuccess = Date.distantPast
     private var wantsToPlay = false
+    private var hasPlayed = false
     private var notPlayingSince: Date?
     private var streamIndex = 0
     private var playerObservation: NSKeyValueObservation?
@@ -960,7 +961,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         NSWorkspace.shared.notificationCenter.addObserver(
             self, selector: #selector(didWake), name: NSWorkspace.didWakeNotification, object: nil)
 
-        play()
+        // Never start playing without a click: the app also opens after installs and updates.
+        render()
 
         DispatchQueue.main.async {
             self.spotify.loadSavedSignIn()
@@ -1003,7 +1005,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let alert = NSAlert()
         alert.messageText = "Version \(update.version) is available"
         alert.informativeText = "You have version \(Updater.currentVersion). "
-            + "The music will stop for a few seconds while the app updates and reopens."
+            + "The app will close and reopen. If WFUV is playing, press Play again afterward."
         alert.addButton(withTitle: "Update")
         alert.addButton(withTitle: "Not Now")
         NSApp.activate(ignoringOtherApps: true)
@@ -1336,6 +1338,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     private func play() {
         wantsToPlay = true
+        hasPlayed = true
         connect()
         fetchNowPlaying()
     }
@@ -1593,6 +1596,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     private func updateSystemNowPlaying() {
+        // Until WFUV has played, leave Control Center and the play key to other music apps.
+        guard hasPlayed else { return }
         let center = MPNowPlayingInfoCenter.default()
         center.nowPlayingInfo = [
             MPMediaItemPropertyTitle: track.title.isEmpty ? "WFUV 90.7" : track.title,
