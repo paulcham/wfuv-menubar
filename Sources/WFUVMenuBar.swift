@@ -518,6 +518,156 @@ enum Keychain {
     }
 }
 
+// MARK: - Updates
+
+/// A release on this project's GitHub page.
+struct Release: Decodable {
+    struct Asset: Decodable {
+        let name: String
+        let browser_download_url: URL
+        let digest: String?
+    }
+    let tag_name: String
+    let assets: [Asset]
+
+    var version: String { tag_name.hasPrefix("v") ? String(tag_name.dropFirst()) : tag_name }
+}
+
+enum UpdateError: LocalizedError {
+    case cannotCheck
+    case cannotVerify
+    case cannotReplace
+    case toolFailed(String)
+
+    var errorDescription: String? {
+        switch self {
+        case .cannotCheck:
+            return "Couldn't reach GitHub to look for updates. Check your internet connection and try again."
+        case .cannotVerify:
+            return "The download didn't match the published version, so it wasn't installed."
+        case .cannotReplace:
+            return "The app can't update itself from where it is now. Move it to your Applications folder, "
+                + "or download the new version and replace it yourself."
+        case .toolFailed(let step):
+            return "The update stopped while \(step). Your current version hasn't been changed."
+        }
+    }
+}
+
+/// Finds new versions on GitHub and swaps them in. Nothing is installed without a click.
+enum Updater {
+    private static let latestURL = URL(string: "https://api.github.com/repos/paulcham/wfuv-menubar/releases/latest")!
+    private static let installerName = "WFUV-Menu-Bar.dmg"
+    private static let appName = "WFUV Menu Bar.app"
+
+    static var currentVersion: String {
+        Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "0.0.0"
+    }
+
+    /// Returns the latest release if it's newer than this copy.
+    static func findUpdate() async throws -> Release? {
+        let request = URLRequest(url: latestURL, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 15)
+        guard let (data, response) = try? await URLSession.shared.data(for: request),
+              (response as? HTTPURLResponse)?.statusCode == 200,
+              let release = try? JSONDecoder().decode(Release.self, from: data) else {
+            throw UpdateError.cannotCheck
+        }
+        let isNewer = release.version.compare(currentVersion, options: .numeric) == .orderedDescending
+        return isNewer ? release : nil
+    }
+
+    /// Downloads, checks and swaps in the new version. The old one stays put if any step fails.
+    static func install(_ release: Release) async throws {
+        let files = FileManager.default
+        let app = Bundle.main.bundleURL
+        // macOS runs a freshly downloaded app from a hidden read-only copy until it's moved.
+        guard !app.path.contains("/AppTranslocation/"), !app.path.hasPrefix("/Volumes/"),
+              files.isWritableFile(atPath: app.deletingLastPathComponent().path),
+              files.isWritableFile(atPath: app.path) else { throw UpdateError.cannotReplace }
+
+        guard let asset = release.assets.first(where: { $0.name == installerName }),
+              asset.browser_download_url.scheme == "https", asset.browser_download_url.host == "github.com",
+              let digest = asset.digest, digest.hasPrefix("sha256:") else { throw UpdateError.cannotVerify }
+
+        let work = files.temporaryDirectory.appendingPathComponent("wfuv-update-\(UUID().uuidString)")
+        try files.createDirectory(at: work, withIntermediateDirectories: true)
+        defer { try? files.removeItem(at: work) }
+
+        guard let (data, response) = try? await URLSession.shared.data(from: asset.browser_download_url),
+              (response as? HTTPURLResponse)?.statusCode == 200 else {
+            throw UpdateError.toolFailed("downloading")
+        }
+        let hash = SHA256.hash(data: data).map { String(format: "%02x", $0) }.joined()
+        guard "sha256:" + hash == digest.lowercased() else { throw UpdateError.cannotVerify }
+        let installer = work.appendingPathComponent(installerName)
+        try data.write(to: installer)
+
+        // Stage the new app on the same disk as the old one, so the swap is a single move.
+        let staging = try files.url(
+            for: .itemReplacementDirectory, in: .userDomainMask, appropriateFor: app, create: true)
+        defer { try? files.removeItem(at: staging) }
+        let newApp = staging.appendingPathComponent(appName)
+
+        let volume = work.appendingPathComponent("volume")
+        try files.createDirectory(at: volume, withIntermediateDirectories: true)
+        try await run("/usr/bin/hdiutil", [
+            "attach", installer.path, "-nobrowse", "-readonly", "-noautoopen", "-mountpoint", volume.path,
+        ], while: "opening the download")
+        do {
+            try await run("/usr/bin/ditto", [volume.appendingPathComponent(appName).path, newApp.path],
+                          while: "copying the new version")
+        } catch {
+            try? await run("/usr/bin/hdiutil", ["detach", volume.path, "-force"], while: "closing the download")
+            throw error
+        }
+        try? await run("/usr/bin/hdiutil", ["detach", volume.path, "-force"], while: "closing the download")
+
+        try await run("/usr/bin/codesign", ["--verify", "--strict", newApp.path], while: "checking the new version")
+        let info = NSDictionary(contentsOf: newApp.appendingPathComponent("Contents/Info.plist"))
+        guard info?["CFBundleIdentifier"] as? String == Bundle.main.bundleIdentifier,
+              info?["CFBundleShortVersionString"] as? String == release.version else {
+            throw UpdateError.cannotVerify
+        }
+
+        do {
+            _ = try files.replaceItemAt(app, withItemAt: newApp)
+        } catch {
+            throw UpdateError.cannotReplace
+        }
+    }
+
+    /// Opens the app again once this copy has quit.
+    @MainActor
+    static func relaunch() {
+        let process = Process()
+        process.executableURL = URL(fileURLWithPath: "/bin/sh")
+        process.arguments = [
+            "-c", "while kill -0 \"$1\" 2>/dev/null; do sleep 0.2; done; /usr/bin/open \"$2\"",
+            "relaunch", String(ProcessInfo.processInfo.processIdentifier), Bundle.main.bundlePath,
+        ]
+        try? process.run()
+        NSApp.terminate(nil)
+    }
+
+    private static func run(_ tool: String, _ arguments: [String], while step: String) async throws {
+        let status: Int32 = try await withCheckedThrowingContinuation { continuation in
+            let process = Process()
+            process.executableURL = URL(fileURLWithPath: tool)
+            process.arguments = arguments
+            process.standardOutput = FileHandle.nullDevice
+            process.standardError = FileHandle.nullDevice
+            process.terminationHandler = { continuation.resume(returning: $0.terminationStatus) }
+            do {
+                try process.run()
+            } catch {
+                process.terminationHandler = nil
+                continuation.resume(throwing: UpdateError.toolFailed(step))
+            }
+        }
+        guard status == 0 else { throw UpdateError.toolFailed(step) }
+    }
+}
+
 // MARK: - Menu bar lettering
 
 /// Draws "WFUV" in block letters, 10 points tall. Each letter is its width and its outline.
@@ -726,6 +876,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         title: "", action: #selector(AppDelegate.spotifyStatusClicked), keyEquivalent: "")
     private let disconnectItem = NSMenuItem(
         title: "Disconnect Spotify", action: #selector(AppDelegate.disconnectSpotify), keyEquivalent: "")
+    private let updateItem = NSMenuItem(
+        title: "Check for Updates…", action: #selector(AppDelegate.updateItemClicked), keyEquivalent: "")
+    private var isUpdating = false
     private let playItem = NSMenuItem(title: "", action: #selector(AppDelegate.togglePlay), keyEquivalent: "p")
 
     private let playingLogo = makeLettering(color: wfuvRed)
@@ -777,6 +930,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         RunLoop.main.add(feedTimer, forMode: .common)
         RunLoop.main.add(watchdog, forMode: .common)
 
+        let updateTimer = Timer(timeInterval: 24 * 60 * 60, target: self, selector: #selector(checkQuietly),
+                                userInfo: nil, repeats: true)
+        RunLoop.main.add(updateTimer, forMode: .common)
+        checkQuietly()
+
         NSWorkspace.shared.notificationCenter.addObserver(
             self, selector: #selector(didWake), name: NSWorkspace.didWakeNotification, object: nil)
 
@@ -787,6 +945,82 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             self.lookUpOnSpotify()
             if savedService == nil { self.askForService() }
         }
+    }
+
+    // MARK: Updates
+
+    /// Looks once a day. A new version only changes the menu item; it never interrupts.
+    @objc private func checkQuietly() {
+        Task {
+            guard !isUpdating, let update = try? await Updater.findUpdate() else { return }
+            showInMenu(update)
+        }
+    }
+
+    private func showInMenu(_ update: Release) {
+        updateItem.title = "Update to Version \(update.version)…"
+    }
+
+    @objc func updateItemClicked() {
+        guard !isUpdating else { return }
+        Task {
+            do {
+                if let update = try await Updater.findUpdate() {
+                    showInMenu(update)
+                    offer(update)
+                } else {
+                    tellUser("You have the latest version", "WFUV Menu Bar \(Updater.currentVersion)")
+                }
+            } catch {
+                tellUser("Couldn't check for updates", error.localizedDescription)
+            }
+        }
+    }
+
+    private func offer(_ update: Release) {
+        let alert = NSAlert()
+        alert.messageText = "Version \(update.version) is available"
+        alert.informativeText = "You have version \(Updater.currentVersion). "
+            + "The music will stop for a few seconds while the app updates and reopens."
+        alert.addButton(withTitle: "Update")
+        alert.addButton(withTitle: "Not Now")
+        NSApp.activate(ignoringOtherApps: true)
+        guard alert.runModal() == .alertFirstButtonReturn else { return }
+
+        isUpdating = true
+        updateItem.isEnabled = false
+        flashText = "Updating…"
+        render()
+        Task {
+            do {
+                try await Updater.install(update)
+                Updater.relaunch()
+            } catch {
+                isUpdating = false
+                updateItem.isEnabled = true
+                flashText = nil
+                render()
+                offerDownload(after: error)
+            }
+        }
+    }
+
+    private func offerDownload(after error: Error) {
+        let alert = NSAlert()
+        alert.messageText = "Couldn't install the update"
+        alert.informativeText = error.localizedDescription
+        alert.addButton(withTitle: "Open Download Page")
+        alert.addButton(withTitle: "Cancel")
+        NSApp.activate(ignoringOtherApps: true)
+        if alert.runModal() == .alertFirstButtonReturn { NSWorkspace.shared.open(websiteURL) }
+    }
+
+    private func tellUser(_ message: String, _ details: String) {
+        let alert = NSAlert()
+        alert.messageText = message
+        alert.informativeText = details
+        NSApp.activate(ignoringOtherApps: true)
+        alert.runModal()
     }
 
     // MARK: Streaming service
@@ -1198,6 +1432,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let about = NSMenuItem(title: "About WFUV Menu Bar", action: #selector(showAbout), keyEquivalent: "")
         about.target = self
         menu.addItem(about)
+        updateItem.target = self
+        menu.addItem(updateItem)
         let quit = NSMenuItem(title: "Quit WFUV Menu Bar", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
         quit.target = NSApp
         menu.addItem(quit)

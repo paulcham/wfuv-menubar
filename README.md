@@ -35,7 +35,7 @@ To build the app and the DMG together:
 scripts/make-dmg.sh 1.0.0
 ```
 
-To publish a new version, create a release with a tag such as `v1.0.1` and attach the DMG. Keep the file name `WFUV-Menu-Bar.dmg`, because the website's download button points to it.
+To publish a new version, create a release with a tag such as `v1.0.1` and attach the DMG. Keep the file name `WFUV-Menu-Bar.dmg`, because the website's download button and the app's updater both look for it. The tag has to match the version you built.
 
 ## What's where
 
@@ -48,7 +48,7 @@ To publish a new version, create a release with a tag such as `v1.0.1` and attac
 
 ## Privacy
 
-The app has no analytics and no server of its own. It connects to WFUV for the stream and song details. If you use them, it also connects to Spotify, or to Apple's music search. Your Spotify sign-in is kept in your Mac's keychain.
+The app has no analytics and no server of its own. It connects to WFUV for the stream and song details. Once a day it asks GitHub whether there's a new version. If you use them, it also connects to Spotify, or to Apple's music search. Your Spotify sign-in is kept in your Mac's keychain.
 
 ## Not affiliated
 
