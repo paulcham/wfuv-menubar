@@ -223,6 +223,7 @@ struct SpotifyMatch {
 enum SpotifyError: LocalizedError {
     case notConnected
     case badClientID
+    case signInFromElsewhere
     case signInFailed(String)
     case status(Int)
 
@@ -233,6 +234,9 @@ enum SpotifyError: LocalizedError {
         case .badClientID:
             return "That doesn't look like a Client ID. It's 32 letters and numbers, "
                 + "shown on your app's page at developer.spotify.com."
+        case .signInFromElsewhere:
+            return "That sign-in was started by a different copy of this app. Quit and delete any extra copies, "
+                + "open the one in your Applications folder, and connect Spotify again."
         case .signInFailed(let reason):
             return "Spotify sign-in didn't finish: \(reason)"
         case .status(403):
@@ -315,8 +319,10 @@ final class SpotifyAccount {
         let items = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems ?? []
         func value(_ name: String) -> String? { items.first { $0.name == name }?.value }
 
-        // Ignore anything that isn't the answer to a sign-in this app just started.
-        guard let verifier = pendingVerifier, value("state") == pendingState else { return }
+        // Only accept the answer to a sign-in that this copy of the app just started.
+        guard let verifier = pendingVerifier, value("state") == pendingState else {
+            throw SpotifyError.signInFromElsewhere
+        }
         pendingVerifier = nil
         guard let code = value("code") else {
             throw SpotifyError.signInFailed(value("error") ?? "no code was returned")
@@ -849,7 +855,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         Task {
             do {
                 try await spotify.finishSignIn(with: url)
-                if spotify.isConnected { flash("Spotify connected") }
+                flash("Spotify connected")
             } catch {
                 show(error)
             }
