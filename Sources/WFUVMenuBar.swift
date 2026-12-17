@@ -100,15 +100,21 @@ enum StreamingService: String, CaseIterable {
         self == .spotify ? "Spotify" : "Apple Music"
     }
 
+    /// A search on the service's website, for when there's no exact page.
+    func searchPage(for text: String) -> URL? {
+        guard let query = text.addingPercentEncoding(withAllowedCharacters: .alphanumerics) else { return nil }
+        return URL(string: self == .spotify
+            ? "https://open.spotify.com/search/\(query)" : "https://music.apple.com/search?term=\(query)")
+    }
+
     /// Opens a search in the service's app, or on its website if the app can't be opened.
     @MainActor
     func openSearch(for text: String) {
         guard let query = text.addingPercentEncoding(withAllowedCharacters: .alphanumerics) else { return }
-        let addresses = self == .spotify
-            ? ["spotify:search:\(query)", "https://open.spotify.com/search/\(query)"]
-            : ["music://music.apple.com/search?term=\(query)", "https://music.apple.com/search?term=\(query)"]
-        for address in addresses {
-            if let url = URL(string: address), NSWorkspace.shared.open(url) { return }
+        let appAddress = self == .spotify
+            ? "spotify:search:\(query)" : "music://music.apple.com/search?term=\(query)"
+        for url in [URL(string: appAddress), searchPage(for: text)].compactMap({ $0 }) {
+            if NSWorkspace.shared.open(url) { return }
         }
     }
 }
@@ -716,7 +722,7 @@ func makeLettering(color: NSColor) -> NSImage {
 
 // MARK: - Dropdown rows
 
-/// One row of the dropdown: label, value, a save or follow button, then an arrow that opens the page.
+/// One row of the dropdown: label, value, then buttons to save or follow, copy a link, and open the page.
 @MainActor
 final class SongRowView: NSView {
     enum Action {
@@ -727,19 +733,23 @@ final class SongRowView: NSView {
 
     var onOpen: @MainActor () -> Void = {}
     var onAction: @MainActor () -> Void = {}
+    var onCopyLink: @MainActor () -> Void = {}
 
     private static let margin: CGFloat = 14
     private static let valueX: CGFloat = 66
     private static let actionSpace: CGFloat = 76
     private static let iconSize: CGFloat = 20
+    private static let iconGap: CGFloat = 8
     private static let longestValue: CGFloat = 320
 
     private let labelField = NSTextField(labelWithString: "")
     private let valueField = NSTextField(labelWithString: "")
     private let addButton = MenuButton()
     private let followButton = FollowButton()
+    private let linkButton = MenuButton()
     private let serviceButton = MenuButton()
     private var canOpen = false
+    private var copyCount = 0
 
     override init(frame: NSRect) {
         super.init(frame: frame)
@@ -750,7 +760,7 @@ final class SongRowView: NSView {
         labelField.textColor = .secondaryLabelColor
         valueField.lineBreakMode = .byTruncatingTail
 
-        for button in [addButton, serviceButton] {
+        for button in [addButton, linkButton, serviceButton] {
             button.isBordered = false
             button.imagePosition = .imageOnly
             button.imageScaling = .scaleProportionallyDown
@@ -759,12 +769,14 @@ final class SongRowView: NSView {
             button.target = self
             button.action = #selector(actionClicked)
         }
-        serviceButton.image = NSImage(systemSymbolName: "arrow.up.forward.app", accessibilityDescription: nil)?
-            .withSymbolConfiguration(NSImage.SymbolConfiguration(pointSize: 15, weight: .regular))
+        linkButton.target = self
+        linkButton.action = #selector(linkClicked)
+        showLinkIcon()
+        serviceButton.image = symbol("arrow.up.forward.app")
         serviceButton.contentTintColor = .labelColor
         serviceButton.target = self
         serviceButton.action = #selector(serviceClicked)
-        for view in [labelField, valueField, addButton, followButton, serviceButton] {
+        for view in [labelField, valueField, addButton, followButton, linkButton, serviceButton] {
             addSubview(view)
         }
     }
@@ -782,6 +794,7 @@ final class SongRowView: NSView {
 
         serviceButton.isHidden = !canOpen
         describe(serviceButton, as: "Open in \(serviceName)")
+        linkButton.isHidden = !canOpen
 
         addButton.isHidden = true
         followButton.isHidden = true
@@ -790,9 +803,7 @@ final class SongRowView: NSView {
             break
         case .add(let isSaved):
             addButton.isHidden = false
-            addButton.image = NSImage(
-                systemSymbolName: isSaved ? "checkmark.circle.fill" : "plus.circle", accessibilityDescription: nil)?
-                .withSymbolConfiguration(NSImage.SymbolConfiguration(pointSize: 15, weight: .regular))
+            addButton.image = symbol(isSaved ? "checkmark.circle.fill" : "plus.circle")
             addButton.contentTintColor = isSaved ? spotifyGreen : .secondaryLabelColor
             describe(addButton, as: isSaved ? "Saved on \(serviceName). Click to remove." : "Save on \(serviceName)")
         case .follow(let isFollowing):
@@ -807,7 +818,8 @@ final class SongRowView: NSView {
     /// so the menu doesn't change size when a button's state does.
     var idealWidth: CGFloat {
         let value = min(valueField.intrinsicContentSize.width.rounded(.up) + 4, Self.longestValue)
-        return Self.valueX + value + 12 + Self.actionSpace + 10 + Self.iconSize + Self.margin
+        return Self.valueX + value + 12 + Self.actionSpace + 10
+            + Self.iconSize + Self.iconGap + Self.iconSize + Self.margin
     }
 
     override func layout() {
@@ -816,13 +828,15 @@ final class SongRowView: NSView {
             view.frame = NSRect(x: x, y: ((bounds.height - height) / 2).rounded(), width: width, height: height)
         }
         let iconX = bounds.width - Self.margin - Self.iconSize
-        let actionRight = iconX - 10
+        let linkX = iconX - Self.iconGap - Self.iconSize
+        let actionRight = linkX - 10
         let textHeight = valueField.intrinsicContentSize.height
 
         place(labelField, x: Self.margin, width: Self.valueX - Self.margin, height: textHeight)
         place(valueField, x: Self.valueX, width: max(0, actionRight - Self.actionSpace - 12 - Self.valueX), height: textHeight)
         place(addButton, x: actionRight - Self.iconSize, width: Self.iconSize, height: Self.iconSize)
         place(followButton, x: actionRight - followButton.idealWidth, width: followButton.idealWidth, height: 20)
+        place(linkButton, x: linkX, width: Self.iconSize, height: Self.iconSize)
         place(serviceButton, x: iconX, width: Self.iconSize, height: Self.iconSize)
     }
 
@@ -832,7 +846,32 @@ final class SongRowView: NSView {
     }
 
     @objc private func actionClicked() { onAction() }
+    @objc private func linkClicked() { onCopyLink() }
     @objc private func serviceClicked() { onOpen() }
+
+    /// Turns the link button into a check mark for a moment.
+    func showLinkCopied() {
+        copyCount += 1
+        let thisCopy = copyCount
+        linkButton.image = symbol("checkmark")
+        linkButton.contentTintColor = spotifyGreen
+        describe(linkButton, as: "Link copied")
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { [weak self] in
+            guard let self, self.copyCount == thisCopy else { return }
+            self.showLinkIcon()
+        }
+    }
+
+    private func showLinkIcon() {
+        linkButton.image = symbol("link")
+        linkButton.contentTintColor = .secondaryLabelColor
+        describe(linkButton, as: "Copy link")
+    }
+
+    private func symbol(_ name: String) -> NSImage? {
+        NSImage(systemSymbolName: name, accessibilityDescription: nil)?
+            .withSymbolConfiguration(NSImage.SymbolConfiguration(pointSize: 15, weight: .regular))
+    }
 
     private func describe(_ button: NSButton, as text: String) {
         button.toolTip = text
@@ -1079,15 +1118,45 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         lookUpOnSpotify()
     }
 
-    private func open(_ kind: MusicLink.Kind) {
-        statusItem.menu?.cancelTracking()
+    private func currentLink(_ kind: MusicLink.Kind) -> MusicLink {
         let name: String
         switch kind {
         case .song: name = track.title
         case .artist: name = track.artist
         case .album: name = albumToShow
         }
-        let link = MusicLink(kind: kind, artist: track.artist, name: name)
+        return MusicLink(kind: kind, artist: track.artist, name: name)
+    }
+
+    /// Copies a web link that works for anyone, with or without the service's app.
+    private func copyLink(_ kind: MusicLink.Kind, from row: SongRowView) {
+        let link = currentLink(kind)
+        let service = self.service
+        func putOnClipboard(_ page: URL?) {
+            guard let url = page ?? service.searchPage(for: link.searchText) else { return }
+            NSPasteboard.general.clearContents()
+            NSPasteboard.general.setString(url.absoluteString, forType: .string)
+            row.showLinkCopied()
+        }
+
+        if service == .spotify {
+            // "spotify:track:abc" is the same page as "https://open.spotify.com/track/abc".
+            let parts = spotifyPage(for: link)?.absoluteString.split(separator: ":") ?? []
+            putOnClipboard(parts.count == 3 ? URL(string: "https://open.spotify.com/\(parts[1])/\(parts[2])") : nil)
+        } else {
+            AppleMusicCatalog.findPage(for: link) { page in
+                // Drop Apple's tracking tag but keep "i", which picks the song within its album.
+                var parts = page.flatMap { URLComponents(url: $0, resolvingAgainstBaseURL: false) }
+                let kept = parts?.queryItems?.filter { $0.name == "i" } ?? []
+                parts?.queryItems = kept.isEmpty ? nil : kept
+                putOnClipboard(parts?.url)
+            }
+        }
+    }
+
+    private func open(_ kind: MusicLink.Kind) {
+        statusItem.menu?.cancelTracking()
+        let link = currentLink(kind)
         guard service == .appleMusic else {
             if let page = spotifyPage(for: link), NSWorkspace.shared.open(page) { return }
             service.openSearch(for: link.searchText)
@@ -1471,6 +1540,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         songRow.onOpen = { [weak self] in self?.open(.song) }
         artistRow.onOpen = { [weak self] in self?.open(.artist) }
         albumRow.onOpen = { [weak self] in self?.open(.album) }
+        for (row, kind) in [(songRow, MusicLink.Kind.song), (artistRow, .artist), (albumRow, .album)] {
+            row.onCopyLink = { [weak self, weak row] in
+                if let row { self?.copyLink(kind, from: row) }
+            }
+        }
         songRow.onAction = { [weak self] in self?.toggleSaved(self?.spotifyMatch?.uri) }
         artistRow.onAction = { [weak self] in self?.followOrUnfollowArtist() }
         albumRow.onAction = { [weak self] in self?.toggleSaved(self?.albumURI) }
