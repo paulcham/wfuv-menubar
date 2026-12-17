@@ -7,6 +7,11 @@ on:
     tags: ["v*"]
     paths-ignore: ["docs/**", "README.md"]
 
+# A newer push replaces a build of main that's still waiting.
+concurrency:
+  group: ${{ github.ref }}
+  cancel-in-progress: true
+
 permissions:
   contents: write
 

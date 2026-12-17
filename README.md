@@ -18,6 +18,8 @@ Needs macOS 13 or later. Works on Apple silicon and Intel Macs.
 
 Optional. The buttons for saving songs and albums and following artists need Spotify Premium and your own Client ID. [Setup steps](https://paulcham.github.io/wfuv-menubar/#spotify)
 
+Spotify lets each Client ID serve up to five people. To share yours with a friend, add their name and Spotify email under **User Management** on your app's page at developer.spotify.com, then send them `https://paulcham.github.io/wfuv-menubar/?invite=YOUR_CLIENT_ID`.
+
 ## Build it yourself
 
 You need Apple's Command Line Tools (`xcode-select --install`).

@@ -113,6 +113,10 @@ li p { margin-top: .25rem; }
 .copy code { font: inherit; overflow-wrap: anywhere; }
 .copy button { padding: .3rem .8rem; border-radius: 6px; background: var(--red); color: #fff; font-size: .95rem; font-weight: 650; }
 .copy button:focus-visible { outline-color: var(--ink); }
+.invite { background: var(--red); color: #fff; }
+.invite[hidden] { display: none; }
+.invite p { margin-top: 1.1rem; max-width: 40rem; }
+.connect { display: inline-block; margin: 1.8rem 0 .6rem; padding: 1rem 1.6rem; border-radius: 12px; background: #fff; color: var(--red); font-size: 1.2rem; font-weight: 750; line-height: 1.2; text-decoration: none; }
 footer { padding: 3.5rem 0; background: var(--wine); color: #fbe9ec; }
 footer .wrap { display: flex; flex-wrap: wrap; gap: 1.5rem 4rem; justify-content: space-between; }
 footer p { max-width: 38rem; font-size: 1rem; }
@@ -209,12 +213,22 @@ footer p + p { margin-top: .8rem; }
     </div>
   </section>
 
+  <section class="invite" id="invite" hidden>
+    <div class="wrap">
+      <h2>You're invited to connect Spotify</h2>
+      <p>Connect your account to save songs and albums and follow artists from the WFUV menu. Install the app and open it once, then click this button.</p>
+      <a class="connect" id="connect" href="#spotify">Connect my Spotify</a>
+      <p>Don't have the app yet? <a href="https://github.com/paulcham/wfuv-menubar/releases/latest/download/WFUV-Menu-Bar.dmg">Download it</a>, then <a href="#install">follow these steps to open it</a>.</p>
+    </div>
+  </section>
+
   <section id="spotify">
     <div class="wrap split">
       <div>
         <h2>Saving songs to Spotify</h2>
         <p>This part is optional. Listening and looking up songs work without any setup.</p>
-        <p>The plus and Follow buttons need Spotify Premium and a free Client ID of your own, because Spotify only lets a personal app like this serve five people. It takes about five minutes.</p>
+        <p>Spotify only lets a personal app like this serve five people, so to use the plus and Follow buttons you set up your own free Client ID. You need Spotify Premium, and it takes about five minutes.</p>
+        <p>If a friend sent you an invite link, use that and skip all of this.</p>
       </div>
       <ol>
         <li><h3>Create an app on Spotify's site</h3><p>Sign in at <a href="https://developer.spotify.com/dashboard">developer.spotify.com/dashboard</a> and click Create app. Any name and description will do.</p></li>
@@ -261,6 +275,15 @@ $("copy").onclick = async () => {
   }
   setTimeout(() => $("copy").textContent = "Copy", 2000);
 };
+// An invite link looks like ?invite=CLIENT_ID and passes the ID on to the app.
+const invite = new URLSearchParams(location.search).get("invite");
+if (/^[0-9a-f]{32}$/i.test(invite || "")) {
+  $("connect").href = "wfuv-menubar://connect?client=" + invite;
+  $("invite").hidden = false;
+  $("spotify").hidden = true;
+  document.querySelector('nav a[href="#spotify"]').href = "#invite";
+  $("invite").scrollIntoView();
+}
 const tick = () => {
   const now = new Date();
   $("clock").textContent = now.toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" }).replace(",", "")
