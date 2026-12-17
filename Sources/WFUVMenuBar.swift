@@ -636,17 +636,36 @@ enum Updater {
         }
     }
 
-    /// Opens the app again once this copy has quit.
+    /// Starts the new version, then quits this one. Waiting for the launch to succeed first
+    /// matters: macOS can refuse to open an app that's in the middle of quitting.
     @MainActor
-    static func relaunch() {
-        let process = Process()
-        process.executableURL = URL(fileURLWithPath: "/bin/sh")
-        process.arguments = [
-            "-c", "while kill -0 \"$1\" 2>/dev/null; do sleep 0.2; done; /usr/bin/open \"$2\"",
-            "relaunch", String(ProcessInfo.processInfo.processIdentifier), Bundle.main.bundlePath,
-        ]
-        try? process.run()
+    static func relaunch() async {
+        let configuration = NSWorkspace.OpenConfiguration()
+        configuration.createsNewApplicationInstance = true
+        configuration.activates = false
+        do {
+            _ = try await NSWorkspace.shared.openApplication(at: Bundle.main.bundleURL, configuration: configuration)
+        } catch {
+            reopenAfterQuitting()
+        }
         NSApp.terminate(nil)
+    }
+
+    /// The backup plan: a small script that keeps trying for a few seconds once this copy has gone.
+    private static func reopenAfterQuitting() {
+        let script = """
+            while kill -0 "$1" 2>/dev/null; do sleep 0.2; done
+            for attempt in 1 2 3 4 5 6; do sleep 1; /usr/bin/open "$2" && exit; done
+            """
+        let process = Process()
+        process.executableURL = URL(fileURLWithPath: "/usr/bin/nohup")
+        process.arguments = [
+            "/bin/sh", "-c", script, "relaunch",
+            String(ProcessInfo.processInfo.processIdentifier), Bundle.main.bundlePath,
+        ]
+        process.standardOutput = FileHandle.nullDevice
+        process.standardError = FileHandle.nullDevice
+        try? process.run()
     }
 
     private static func run(_ tool: String, _ arguments: [String], while step: String) async throws {
@@ -994,7 +1013,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         Task {
             do {
                 try await Updater.install(update)
-                Updater.relaunch()
+                pause()  // So the old and new versions don't play over each other.
+                await Updater.relaunch()
             } catch {
                 isUpdating = false
                 updateItem.isEnabled = true
