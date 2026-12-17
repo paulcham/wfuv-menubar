@@ -14,6 +14,8 @@ Needs macOS 13 or later. Works on Apple silicon and Intel Macs.
 2. Open the app. macOS blocks it because Apple hasn't checked it. Click **Done**.
 3. Go to **System Settings > Privacy & Security**, scroll to Security, and click **Open Anyway**.
 
+The app checks for new versions once a day. When there's one, its menu shows **Update to Version…**, which installs it.
+
 ## Saving to Spotify
 
 Optional. The buttons for saving songs and albums and following artists need Spotify Premium and your own Client ID. [Setup steps](https://paulcham.github.io/wfuv-menubar/#spotify)
