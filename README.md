@@ -29,11 +29,10 @@ scripts/build.sh
 open build
 ```
 
-To make the DMG as well:
+To build the app and the DMG together:
 
 ```
-python3 -m pip install dmgbuild==1.6.7
-scripts/make-dmg.sh
+scripts/make-dmg.sh 1.0.0
 ```
 
 Pushing a tag such as `v1.0.1` builds the DMG on GitHub and publishes it as a release.

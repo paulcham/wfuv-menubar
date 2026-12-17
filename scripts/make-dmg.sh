@@ -1,8 +1,14 @@
 #!/bin/bash
-# Packs the built app into build/WFUV-Menu-Bar.dmg. Run scripts/build.sh first.
-# Needs dmgbuild: python3 -m pip install dmgbuild==1.6.7
+# Builds the app and packs it into build/WFUV-Menu-Bar.dmg.
+# Usage: scripts/make-dmg.sh [version]
 set -euo pipefail
 cd "$(dirname "$0")/.."
-rm -f build/WFUV-Menu-Bar.dmg
-python3 -m dmgbuild -s scripts/dmg-settings.py "WFUV Menu Bar" build/WFUV-Menu-Bar.dmg
-hdiutil verify build/WFUV-Menu-Bar.dmg
+
+scripts/build.sh "${1:-0.0.0}"
+
+# dmgbuild lays out the installer window. It goes in the build folder, not system-wide.
+python3 -m venv build/venv
+build/venv/bin/python -m pip install --quiet --disable-pip-version-check dmgbuild==1.6.7
+build/venv/bin/python -m dmgbuild -s scripts/dmg-settings.py "WFUV Menu Bar" build/WFUV-Menu-Bar.dmg
+hdiutil verify -quiet build/WFUV-Menu-Bar.dmg
+echo "Done: build/WFUV-Menu-Bar.dmg is ready."
