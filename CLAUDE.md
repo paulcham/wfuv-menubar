@@ -26,7 +26,7 @@ This builds a universal app and `mac/build/WFUV-Menu-Bar.dmg`. The two `ld: warn
 
 To release, create a GitHub release with the tag `vX.Y.Z` matching the version you built, and attach the DMG. Keep the file name `WFUV-Menu-Bar.dmg`, because the app's updater looks for it. Then change the version in the download link in `docs/index.html`; an old link still works, since the app updates itself. The updater takes the newest `vX.Y.Z` release that has the DMG and ignores Windows releases. It also checks the file's SHA-256 against the digest GitHub shows for it, and checks the version inside the app matches the tag.
 
-The GitHub Actions workflow only runs when started by hand. GitHub's free Mac runners sat queued for over 20 minutes, so releases are built on Paul's Mac.
+Mac builds are made and tested on Paul's Mac. There's no GitHub workflow for them, because GitHub's free Mac runners often never became available. GitHub still builds and tests the Windows app.
 
 ## The Windows app
 
