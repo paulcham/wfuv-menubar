@@ -35,7 +35,7 @@ The GitHub Actions workflow only runs when started by hand. GitHub's free Mac ru
 - The code has to stay within C# 5, because `build.ps1` uses the compiler that ships with .NET Framework.
 - To release, run that workflow by hand with a version number. It tags `windows-vX.Y.Z` and publishes `WFUV.exe`. The app's updater looks for that tag prefix and file name.
 - **Never mark a Windows release as "latest" on GitHub.** The Mac updater and the website's Mac download both use the latest release and expect `WFUV-Menu-Bar.dmg` in it. The workflow already avoids this.
-- Both apps handle `wfuv-menubar://callback` (Spotify sign-in) and `wfuv-menubar://connect?client=ID` (invites), so one Client ID setup covers both. Change them together.
+- Both apps handle `wfuv-menubar://callback` for Spotify sign-in, so one Client ID setup covers both. Change them together.
 - It has no backup stream or automatic reconnect.
 - `docs/windows.png` is `Preview.png` from the workflow's `windows` artifact. Replace it when the player's look changes. When the first Windows release is out, change "There isn't a download yet" on the website and in the README.
 
@@ -43,7 +43,7 @@ The GitHub Actions workflow only runs when started by hand. GitHub's free Mac ru
 
 - **Never start playing on launch,** including after installs and updates. Paul asked for this.
 - **Unofficial:** the app and site say it isn't affiliated with WFUV, Fordham, Spotify or Apple, and don't use WFUV's logo. The menu bar "WFUV" lettering is drawn in code.
-- **No Spotify Client ID in the repo.** Spotify development mode allows five users per Client ID, so each person enters their own, or opens an invite link (`?invite=CLIENT_ID` on the website) from someone who added them under User Management.
+- **No Spotify Client ID in the repo.** Spotify development mode allows five users per Client ID, so each person enters their own. Invite links, which passed a Client ID to a friend, were removed in December 2026. Paul decided against them.
 - **No Apple Developer membership yet.** So people use "Open Anyway" on first install, and macOS asks for a password after updates if Spotify is connected (keychain). Apple Music saving would also need the membership.
 - **Row buttons are one drawn set** (`RowIcon`): same 18-point grid, line weight and label color, green only for done states. The website's demo menu uses the same shapes, so change both together.
 - **Streams:** the 128k MP3 stream first, the 64k AAC+ stream as backup, both listed on wfuv.org/listen. Song details come from `wfuv.org/playlist/now-playing`, polled no faster than WFUV's 15-second cache window.

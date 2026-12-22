@@ -67,16 +67,10 @@ class Player{
  var lookup=new Button{Background=Brushes.Transparent,HorizontalContentAlignment=HorizontalAlignment.Left,ToolTip="Search Spotify",Content=new TextBlock{Text=s+"\n"+a,Width=244,TextTrimming=TextTrimming.CharacterEllipsis,FontSize=13}};
  lookup.Click+=delegate{Search(s+" "+a);};row.Children.Add(lookup);list.Children.Insert(0,row);if(list.Children.Count>4)list.Children.RemoveAt(4);
  }
- // A wfuv-menubar:// link, or "show" when someone opens the app again while it's running.
+ // Spotify's reply to a sign-in, or "show" when someone opens the app again while it's running.
  void Receive(string text){
  Open();Uri url;
- if(!Uri.TryCreate(text,UriKind.Absolute,out url)||url.Scheme!=Links.scheme)return;
- if(url.Host=="callback"){spotify.Return(url);return;}
- var id=System.Web.HttpUtility.ParseQueryString(url.Query)["client"]??"";
- if(url.Host!="connect"||!Spotify.IsId(id)||busy)return;
- Setup(true);
- if(spotify.Linked){Say("Spotify is already connected. To use this invite, disconnect first, then open the link again.");return;}
- ((TextBox)E("Client")).Text=id;Say("Someone invited you to save music to Spotify. Only continue if you know who sent the link. Choose Connect Spotify to approve it on Spotify's site.");
+ if(Uri.TryCreate(text,UriKind.Absolute,out url)&&url.Scheme==Links.scheme&&url.Host=="callback")spotify.Return(url);
  }
  Release newest;bool updating;
  async void CheckUpdates(bool asked){

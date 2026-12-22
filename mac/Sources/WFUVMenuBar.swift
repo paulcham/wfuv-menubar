@@ -242,9 +242,8 @@ enum SpotifyError: LocalizedError {
         case .signInFailed(let reason):
             return "Spotify sign-in didn't finish: \(reason)"
         case .status(403):
-            return "Spotify refused the request. If someone sent you an invite link, ask them to add the email on your "
-                + "Spotify account. If you use your own Client ID, add yourself under User Management on "
-                + "developer.spotify.com and check that you have Premium."
+            return "Spotify refused the request. Add yourself under User Management on developer.spotify.com, "
+                + "and check that you have Premium."
         case .status(429):
             return "Spotify is limiting requests right now. Try again in a minute."
         case .status(let code):
@@ -1251,11 +1250,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     /// Spotify sends the browser back here after sign-in.
     func application(_ application: NSApplication, open urls: [URL]) {
-        guard let url = urls.first(where: { $0.scheme == "wfuv-menubar" }) else { return }
-        if url.host == "connect" {
-            acceptInvite(url)
-            return
-        }
+        guard let url = urls.first(where: { $0.scheme == "wfuv-menubar" && $0.host == "callback" }) else { return }
         Task {
             do {
                 try await spotify.finishSignIn(with: url)
@@ -1287,7 +1282,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let alert = NSAlert()
         alert.messageText = "Enter your Spotify Client ID"
         alert.informativeText = "Saving music needs a free Client ID from Spotify and a Premium account. It takes about "
-            + "five minutes to set up. If a friend sent you an invite link, use that instead."
+            + "five minutes to set up."
         alert.accessoryView = field
         alert.addButton(withTitle: "Connect")
         alert.addButton(withTitle: "Cancel")
@@ -1308,26 +1303,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         default:
             break
         }
-    }
-
-    /// Handles an invite link, which carries the Client ID of someone who has added this person
-    /// to their Spotify app. Asks first, because any website could send a link like this.
-    private func acceptInvite(_ url: URL) {
-        let clientID = URLComponents(url: url, resolvingAgainstBaseURL: false)?
-            .queryItems?.first { $0.name == "client" }?.value ?? ""
-        guard isClientID(clientID) else { return }
-
-        let alert = NSAlert()
-        alert.messageText = "Connect your Spotify?"
-        alert.informativeText = "Someone invited you to save music to Spotify from WFUV Menu Bar. "
-            + "Only continue if you know who sent the link. You'll approve it on Spotify's site next."
-        alert.addButton(withTitle: "Connect")
-        alert.addButton(withTitle: "Cancel")
-        NSApp.activate(ignoringOtherApps: true)
-        guard alert.runModal() == .alertFirstButtonReturn else { return }
-        UserDefaults.standard.set(StreamingService.spotify.rawValue, forKey: "streamingService")
-        use(.spotify)
-        connect(clientID: clientID)
     }
 
     private func isClientID(_ text: String) -> Bool {

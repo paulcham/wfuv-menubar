@@ -21,9 +21,8 @@ class Spotify {
  public void Forget(){File.Delete(file);token=refresh=null;}
  static string Enc(byte[] a){return Convert.ToBase64String(a).TrimEnd('=').Replace('+','-').Replace('/','_');}
  static string Rand(){byte[] a=new byte[32];using(var r=RandomNumberGenerator.Create())r.GetBytes(a);return Enc(a);}
- public static bool IsId(string client){return Regex.IsMatch(client,"^[a-fA-F0-9]{32}$");}
  public async Task Login(string client){
- if(!IsId(client))throw new Exception("Enter the 32-character Client ID from Spotify.");
+ if(!Regex.IsMatch(client,"^[a-fA-F0-9]{32}$"))throw new Exception("Enter the 32-character Client ID from Spotify.");
  id=client;string verifier=Rand(),challenge;state=Rand();
  using(var sha=SHA256.Create())challenge=Enc(sha.ComputeHash(utf.GetBytes(verifier)));
  var wait=reply=new TaskCompletionSource<string>();

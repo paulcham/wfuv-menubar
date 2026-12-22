@@ -14,8 +14,6 @@ Optional Spotify setup
 3. Open the gear in WFUV, paste the Client ID only, and choose Connect Spotify. Approve in your browser. Return to the player to like a song or follow an artist.
 4. The app uses the first Spotify search result matching the name and artist after punctuation and case are ignored. Versions or artists with identical names can be ambiguous. Use search to choose manually when unsure.
 
-If someone sent you an invite link, open it in your browser instead of following these steps. The app fills in their Client ID and you choose Connect Spotify.
-
 Disconnect Spotify in settings to delete the local session. The refresh token is encrypted for your Windows account in %LOCALAPPDATA%\WFUVRadio. You can also revoke access in Spotify account settings.
 
 Updates

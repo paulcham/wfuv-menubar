@@ -55,18 +55,13 @@ try {
     Check "it registers for wfuv-menubar links" ((Get-ItemProperty "HKCU:\Software\Classes\wfuv-menubar\shell\open\command").'(default)' -eq "`"$exe`" `"%1`"")
     Start-Sleep 2
     Check "it removes the previous version" (-not (Test-Path "WFUV.exe.old"))
-    $id = "0123456789abcdef0123456789abcdef"
-    Start-Process "wfuv-menubar://connect?client=$id"
-    foreach ($i in 1..30) {
-        $value = (Find "Client").GetCurrentPattern([Windows.Automation.ValuePattern]::Pattern).Current.Value
-        if ($value -eq $id) { break }
-        Start-Sleep -Milliseconds 500
-    }
-    Check "an invite link fills in the Client ID (found '$value')" ($value -eq $id)
-    Start-Sleep 2
-    Check "only one copy is running" ((Copies) -eq 1)
+    Start-Process $exe
+    Start-Sleep 3
+    Check "opening it again keeps one copy running" ((Copies) -eq 1)
 
     # Sign in with a made-up Client ID, then send back a made-up code the way Spotify would.
+    (Find "Settings").GetCurrentPattern([Windows.Automation.InvokePattern]::Pattern).Invoke()
+    (Find "Client").GetCurrentPattern([Windows.Automation.ValuePattern]::Pattern).SetValue("0123456789abcdef0123456789abcdef")
     (Find "Connect").GetCurrentPattern([Windows.Automation.InvokePattern]::Pattern).Invoke()
     $state = $null
     foreach ($i in 1..30) {

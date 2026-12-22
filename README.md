@@ -20,8 +20,6 @@ The app checks for new versions once a day. When there's one, its menu shows **U
 
 Optional. The buttons for saving songs and albums and following artists need Spotify Premium and your own Client ID. [Setup steps](https://paulcham.github.io/wfuv-menubar/#spotify)
 
-Spotify lets each Client ID serve up to five people. To share yours with a friend, add their name and Spotify email under **User Management** on your app's page at developer.spotify.com, then send them `https://paulcham.github.io/wfuv-menubar/?invite=YOUR_CLIENT_ID`.
-
 ## Build the Mac app yourself
 
 You need Apple's Command Line Tools (`xcode-select --install`).
@@ -41,7 +39,7 @@ To publish a new version, create a release with a tag such as `v1.0.1` and attac
 
 ## Windows version
 
-WFUV Radio is a system tray player for Windows 10 and 11. It's a separate app with its own code and features, described in [its readme](windows/Readme.txt). The Spotify setup and invite links above work with it too. Like the Mac app, it checks for new versions once a day and installs one only when you click.
+WFUV Radio is a system tray player for Windows 10 and 11. It's a separate app with its own code and features, described in [its readme](windows/Readme.txt). The Spotify setup above works with it too. Like the Mac app, it checks for new versions once a day and installs one only when you click.
 
 There's no download yet. To build it, open Windows PowerShell in the `windows` folder and run:
 

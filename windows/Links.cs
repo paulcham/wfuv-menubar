@@ -8,7 +8,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.Win32;
 
-/// Opens wfuv-menubar:// links, the same ones the Mac app uses. Windows starts a new copy of the
+/// Opens wfuv-menubar:// links, which Spotify uses to finish a sign-in, as it does with the Mac app. Windows starts a new copy of the
 /// app for each link, so the new copy hands the link to the one already running and quits.
 static class Links {
     public const string scheme = "wfuv-menubar";
