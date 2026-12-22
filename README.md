@@ -35,7 +35,13 @@ To build the app and the DMG together (needs macOS 14 and Python 3.11 or later):
 mac/scripts/make-dmg.sh 1.0.0
 ```
 
-To publish a new version, create a release with a tag such as `v1.0.1` and attach the DMG. Keep the file name `WFUV-Menu-Bar.dmg`, because the app's updater looks for it. The tag has to match the version you built. Then change the version in the download link in `docs/index.html`. If you forget, people still get the new version from the app's updater.
+To publish a new version, get the latest `main`, sign in to the [GitHub command line tool](https://cli.github.com) and run this with the new version number and a note about what changed:
+
+```
+mac/scripts/release.sh 1.0.1 "Fixes the volume slider."
+```
+
+It builds and checks the DMG, then opens it for you to install and test. It publishes only after you type the version number again. The website and the app's updater find the new release themselves.
 
 ## Windows version
 
@@ -49,7 +55,7 @@ powershell -ExecutionPolicy Bypass -File build.ps1
 
 This makes `WFUV.exe`, using the compiler that comes with .NET Framework 4.8.
 
-To publish a new version, run the **Windows build** workflow from the repo's Actions tab and type a version number such as `1.0.0`. It builds and tests the app, then creates the release. Then change the version in the Windows download link in `docs/index.html`.
+To publish a new version, run the **Windows build** workflow from the repo's Actions tab and type a version number such as `1.0.0`. It builds and tests the app, then creates the release. The website and the app's updater find it themselves.
 
 ## What's where
 
