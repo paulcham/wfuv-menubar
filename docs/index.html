@@ -303,7 +303,7 @@ footer p + p { margin-top: .8rem; }
           <div class="about">
             <h2>WFUV Radio</h2>
             <p>For Windows, by Mike Wiesemann</p>
-            <a class="get" id="download-windows" href="https://github.com/paulcham/wfuv-menubar/releases/download/windows-v1.0.0/WFUV.exe">Download for Windows</a>
+            <a class="get" id="download-windows" href="https://github.com/paulcham/wfuv-menubar/releases/download/windows-v1.0.1/WFUV.exe">Download for Windows</a>
             <p class="needs">Windows 10 or 11, with no installer. <a href="#install">How to open it</a></p>
           </div>
           <div class="screen">
@@ -481,6 +481,20 @@ $("updates").onclick = () => {
   $("updates").textContent = "You have the latest version";
   setTimeout(() => $("updates").textContent = "Check for Updates…", 2000);
 };
+// Point each download button at that app's newest release. If GitHub doesn't answer, the links in the page still work.
+const useNewest = (releases, id, tag, file) => {
+  const found = releases.filter(r => !r.draft && !r.prerelease && tag.test(r.tag_name))
+    .sort((a, b) => b.tag_name.localeCompare(a.tag_name, "en", { numeric: true }))
+    .flatMap(r => r.assets).find(asset => asset.name === file);
+  if (found) $(id).href = found.browser_download_url;
+};
+fetch("https://api.github.com/repos/paulcham/wfuv-menubar/releases?per_page=100")
+  .then(answer => answer.ok ? answer.json() : [])
+  .then(releases => {
+    useNewest(releases, "download", /^v\d+\.\d+\.\d+$/, "WFUV-Menu-Bar.dmg");
+    useNewest(releases, "download-windows", /^windows-v\d+\.\d+\.\d+$/, "WFUV.exe");
+  })
+  .catch(() => {});
 $("download").onclick = $("download-windows").onclick = () => setTimeout(() => $("install").scrollIntoView(), 900);
 $("copy").onclick = async () => {
   try {

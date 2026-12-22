@@ -6,7 +6,7 @@ WFUV Menu Bar is an unofficial Mac menu bar player for WFUV 90.7. The repo also 
 - `windows/`: the Windows app. C# and WPF on .NET Framework 4.8, with no project file.
 - `docs/`: the website, `docs/index.html`. GitHub Pages publishes this folder from `main`, so it has to stay at the top level.
 
-Unless a section says Windows, these notes are about the Mac app. Latest releases when these notes were written: Mac v1.3.1, Windows 1.0.0 (`windows-v1.0.0`).
+Unless a section says Windows, these notes are about the Mac app. Latest releases when these notes were written: Mac v1.3.1, Windows 1.0.1 (`windows-v1.0.1`).
 
 ## Working with Paul
 
@@ -24,7 +24,13 @@ mac/scripts/make-dmg.sh 1.3.2
 
 This builds a universal app and `mac/build/WFUV-Menu-Bar.dmg`. The two `ld: warning ... missing arch 'x86_64'` lines are expected.
 
-To release, create a GitHub release with the tag `vX.Y.Z` matching the version you built, and attach the DMG. Keep the file name `WFUV-Menu-Bar.dmg`, because the app's updater looks for it. Then change the version in the download link in `docs/index.html`; an old link still works, since the app updates itself. The updater takes the newest `vX.Y.Z` release that has the DMG and ignores Windows releases. It also checks the file's SHA-256 against the digest GitHub shows for it, and checks the version inside the app matches the tag.
+To release, Paul runs this from an up-to-date `main`:
+
+```
+mac/scripts/release.sh 1.3.2 "What changed."
+```
+
+It builds the DMG, checks it, opens it for Paul to test, and publishes only when he types the version. Agents shouldn't type that answer for him unless he says he has tested the build. The release is tagged `vX.Y.Z` and has to be marked latest, because Mac app 1.3.1 and earlier update from it. Keep the file name `WFUV-Menu-Bar.dmg`, because the app's updater and the website look for it. The updater takes the newest `vX.Y.Z` release that has the DMG and ignores Windows releases. It also checks the file's SHA-256 against the digest GitHub shows for it, and checks the version inside the app matches the tag.
 
 Mac builds are made and tested on Paul's Mac. There's no GitHub workflow for them, because GitHub's free Mac runners often never became available. GitHub still builds and tests the Windows app.
 
@@ -33,6 +39,7 @@ Mac builds are made and tested on Paul's Mac. There's no GitHub workflow for the
 - It presents the Mac and Windows apps as equals. Paul asked for this. Anything one app gets, such as a download button, a demo or install steps, the other gets too.
 - Both demos are drawn in HTML and work when clicked. The Windows one copies `windows/Player.xaml`, so change both together.
 - Visitors on Windows see the Windows app first in each pair.
+- The download buttons look up each app's newest release on GitHub when the page loads. The links written in `docs/index.html` are the fallback when GitHub doesn't answer. They don't need changing for each release, since an old copy updates itself.
 - `docs/share.png` is the picture shown when someone shares the link. It's a 1200 by 630 screenshot of the top of the page.
 
 ## The Windows app
@@ -44,7 +51,6 @@ Mac builds are made and tested on Paul's Mac. There's no GitHub workflow for the
 - Mac app 1.3.1 and earlier update from whichever release GitHub marks "latest", so the workflow never marks a Windows release that way. Later Mac versions don't depend on it.
 - Both apps handle `wfuv-menubar://callback` for Spotify sign-in, so one Client ID setup covers both. Change them together.
 - It has no backup stream or automatic reconnect.
-- After a Windows release, change the version in the Windows download link in `docs/index.html`. An old link still works, since the app updates itself.
 
 ## Decisions to keep
 
