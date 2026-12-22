@@ -529,6 +529,8 @@ struct Release: Decodable {
         let digest: String?
     }
     let tag_name: String
+    let draft: Bool
+    let prerelease: Bool
     let assets: [Asset]
 
     var version: String { tag_name.hasPrefix("v") ? String(tag_name.dropFirst()) : tag_name }
@@ -557,7 +559,8 @@ enum UpdateError: LocalizedError {
 
 /// Finds new versions on GitHub and swaps them in. Nothing is installed without a click.
 enum Updater {
-    private static let latestURL = URL(string: "https://api.github.com/repos/paulcham/wfuv-menubar/releases/latest")!
+    private static let releasesURL = URL(
+        string: "https://api.github.com/repos/paulcham/wfuv-menubar/releases?per_page=100")!
     private static let installerName = "WFUV-Menu-Bar.dmg"
     private static let appName = "WFUV Menu Bar.app"
 
@@ -565,14 +568,25 @@ enum Updater {
         Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "0.0.0"
     }
 
-    /// Returns the latest release if it's newer than this copy.
+    /// The newest Mac release. The Windows app's releases are in the same list, tagged windows-vX.Y.Z.
+    static func newest(in releases: [Release]) -> Release? {
+        releases
+            .filter { release in
+                !release.draft && !release.prerelease && release.tag_name.hasPrefix("v")
+                    && release.assets.contains { $0.name == installerName }
+            }
+            .max { $0.version.compare($1.version, options: .numeric) == .orderedAscending }
+    }
+
+    /// Returns the newest release if it's newer than this copy.
     static func findUpdate() async throws -> Release? {
-        let request = URLRequest(url: latestURL, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 15)
+        let request = URLRequest(url: releasesURL, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 15)
         guard let (data, response) = try? await URLSession.shared.data(for: request),
               (response as? HTTPURLResponse)?.statusCode == 200,
-              let release = try? JSONDecoder().decode(Release.self, from: data) else {
+              let releases = try? JSONDecoder().decode([Release].self, from: data) else {
             throw UpdateError.cannotCheck
         }
+        guard let release = newest(in: releases) else { return nil }
         let isNewer = release.version.compare(currentVersion, options: .numeric) == .orderedDescending
         return isNewer ? release : nil
     }

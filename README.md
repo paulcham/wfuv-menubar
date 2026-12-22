@@ -10,7 +10,7 @@ An unofficial Mac menu bar player for [WFUV 90.7](https://wfuv.org/), by Paul Ch
 
 Needs macOS 13 or later. Works on Apple silicon and Intel Macs.
 
-1. Download [WFUV-Menu-Bar.dmg](https://github.com/paulcham/wfuv-menubar/releases/latest/download/WFUV-Menu-Bar.dmg), open it, and drag the app to Applications.
+1. Download the app from [the website](https://paulcham.github.io/wfuv-menubar/), open the file, and drag the app to Applications.
 2. Open the app. macOS blocks it because Apple hasn't checked it. Click **Done**.
 3. Go to **System Settings > Privacy & Security**, scroll to Security, and click **Open Anyway**.
 
@@ -35,7 +35,7 @@ To build the app and the DMG together (needs macOS 14 and Python 3.11 or later):
 mac/scripts/make-dmg.sh 1.0.0
 ```
 
-To publish a new version, create a release with a tag such as `v1.0.1` and attach the DMG. Keep the file name `WFUV-Menu-Bar.dmg`, because the website's download button and the app's updater both look for it. The tag has to match the version you built.
+To publish a new version, create a release with a tag such as `v1.0.1` and attach the DMG. Keep the file name `WFUV-Menu-Bar.dmg`, because the app's updater looks for it. The tag has to match the version you built. Then change the version in the download link in `docs/index.html`. If you forget, people still get the new version from the app's updater.
 
 ## Windows version
 

@@ -13,7 +13,7 @@ class Release {
 }
 
 /// Finds new Windows versions on GitHub and swaps them in. Nothing is installed without a click.
-/// Windows releases are tagged windows-vX.Y.Z. The repo's "latest" release is always the Mac app.
+/// Windows releases are tagged windows-vX.Y.Z. The Mac app's are tagged vX.Y.Z.
 static class Updater {
     const string tag = "windows-v", asset = "WFUV.exe";
 #if TEST

@@ -24,7 +24,7 @@ mac/scripts/make-dmg.sh 1.3.2
 
 This builds a universal app and `mac/build/WFUV-Menu-Bar.dmg`. The two `ld: warning ... missing arch 'x86_64'` lines are expected.
 
-To release, create a GitHub release with the tag `vX.Y.Z` matching the version you built, and attach the DMG. Keep the file name `WFUV-Menu-Bar.dmg`: the website's download button and the app's updater both look for it. The updater also checks the file's SHA-256 against the digest GitHub shows for it, and checks the version inside the app matches the tag.
+To release, create a GitHub release with the tag `vX.Y.Z` matching the version you built, and attach the DMG. Keep the file name `WFUV-Menu-Bar.dmg`, because the app's updater looks for it. Then change the version in the download link in `docs/index.html`; an old link still works, since the app updates itself. The updater takes the newest `vX.Y.Z` release that has the DMG and ignores Windows releases. It also checks the file's SHA-256 against the digest GitHub shows for it, and checks the version inside the app matches the tag.
 
 The GitHub Actions workflow only runs when started by hand. GitHub's free Mac runners sat queued for over 20 minutes, so releases are built on Paul's Mac.
 
@@ -34,7 +34,7 @@ The GitHub Actions workflow only runs when started by hand. GitHub's free Mac ru
 - It can't be compiled on Paul's Mac. The **Windows build** workflow builds it and runs `windows/test.ps1` on every pull request that changes `windows/`. Those tests don't cover audio or a real Spotify approval.
 - The code has to stay within C# 5, because `build.ps1` uses the compiler that ships with .NET Framework.
 - To release, run that workflow by hand with a version number. It tags `windows-vX.Y.Z` and publishes `WFUV.exe`. The app's updater looks for that tag prefix and file name.
-- **Never mark a Windows release as "latest" on GitHub.** The Mac updater and the website's Mac download both use the latest release and expect `WFUV-Menu-Bar.dmg` in it. The workflow already avoids this.
+- Mac app 1.3.1 and earlier update from whichever release GitHub marks "latest", so the workflow never marks a Windows release that way. Later Mac versions don't depend on it.
 - Both apps handle `wfuv-menubar://callback` for Spotify sign-in, so one Client ID setup covers both. Change them together.
 - It has no backup stream or automatic reconnect.
 - `docs/windows.png` is `Preview.png` from the workflow's `windows` artifact. Replace it when the player's look changes. When the first Windows release is out, change "There isn't a download yet" on the website and in the README.
