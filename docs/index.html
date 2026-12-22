@@ -163,6 +163,8 @@ a.item { text-decoration: none; }
 .plain svg { width: 10px; height: 10px; }
 .plain[aria-expanded="true"] svg { transform: scaleY(-1); }
 .radio .list { margin-left: auto; color: #89e3ff; }
+.more.give { margin-top: 6px; }
+.radio .give a { color: #89e3ff; }
 .recent { padding: 2px 0 0; list-style: none; }
 .recent[hidden] { display: none; }
 .recent li { padding: .2rem 0; line-height: 1.25; font-weight: 600; }
@@ -329,6 +331,7 @@ footer p + p { margin-top: .8rem; }
                 <a class="glyph" href="https://open.spotify.com/search/Wicked%20Game%20Chris%20Isaak" aria-label="Search Spotify"><svg viewBox="0 0 18 18"><circle cx="11" cy="7" r="5"/><path d="M7.3 10.700L2 16"/></svg></a>
               </div>
               <ul class="recent" id="recent" hidden><li>Champagne<span>Remi Wolf</span></li><li>Harvest Moon<span>Neil Young</span></li></ul>
+              <div class="more give"><a class="plain" href="https://wfuv.org/membership">Support WFUV <svg viewBox="0 0 10 10" aria-hidden="true"><path d="M1.5 8.5l7-7M3.5 1.5h5v5"/></svg></a></div>
               <p class="notice" id="notice" role="status"></p>
             </div>
             <div class="taskbar">
@@ -356,7 +359,7 @@ footer p + p { margin-top: .8rem; }
       </div>
       <div class="pair own">
         <div class="mac">
-          <h3>Only in the Mac app</h3>
+          <h3>Mac app features</h3>
           <ul>
             <li>The artist and song sit in your menu bar, by the clock</li>
             <li>Album details, and saving whole albums</li>
@@ -365,7 +368,7 @@ footer p + p { margin-top: .8rem; }
           </ul>
         </div>
         <div class="windows">
-          <h3>Only in the Windows app</h3>
+          <h3>Windows app features</h3>
           <ul>
             <li>A full player that opens from the system tray</li>
             <li>Its own volume slider and mute button</li>
@@ -380,7 +383,7 @@ footer p + p { margin-top: .8rem; }
   <section class="install" id="install">
     <div class="wrap">
       <div class="intro">
-        <h2>Opening it the first time</h2>
+        <h2>Opening it for the first time</h2>
         <div>
           <p>Macs and PCs both warn you about apps from makers they don't know. Getting recognized costs money every year, and these are free fan projects.</p>
           <p>You should only need to do this once. If you'd rather see what's inside first, <a href="https://github.com/paulcham/wfuv-menubar">all of the code is public</a>.</p>

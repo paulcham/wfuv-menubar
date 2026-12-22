@@ -4,7 +4,7 @@ Unaffiliated with WFUV, Fordham University or Spotify.
 
 Open WFUV.exe and select Play live. The blue waveform icon is in the system tray, possibly under the up arrow. Click away or press Esc to hide the player. Click the icon to reopen it. Right-click for playback or Quit. Stop ends the live connection. Play rejoins the station live.
 
-The player checks WFUV every 15 seconds, including while stopped. Recently played holds four prior songs seen during this session. The station feed and audio may be slightly out of sync. Use Full playlist for older tracks. The magnifier opens Spotify search without connecting the app.
+The player checks WFUV every 15 seconds, including while stopped. Recently played holds four prior songs seen during this session. The station feed and audio may be slightly out of sync. Use Full playlist for older tracks. Support WFUV opens the station's membership page. The magnifier opens Spotify search without connecting the app.
 
 Optional Spotify setup
 1. With Spotify Premium, open https://developer.spotify.com/dashboard and create a Web API app. Use this exact redirect URI

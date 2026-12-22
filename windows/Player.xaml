@@ -33,6 +33,8 @@
 <Border Height="1" Background="#304059" Margin="0,18,0,6"/>
 <DockPanel><Button Name="Recent" Background="Transparent" Content="Recently played  ⌄" HorizontalAlignment="Left"/><Button Name="Search" Style="{StaticResource icon}" Content="&#xE721;" ToolTip="Search Spotify" AutomationProperties.Name="Search Spotify" DockPanel.Dock="Right"/><Button Name="Station" HorizontalAlignment="Right" Background="Transparent" Content="Full playlist  ↗" Foreground="#89E3FF"/></DockPanel>
 <StackPanel Name="History" Visibility="Collapsed"><TextBlock Text="Previous songs will appear here as you listen." Foreground="#AEC1D7"/></StackPanel>
+<Border Height="1" Background="#304059" Margin="0,6,0,6"/>
+<Button Name="Support" Background="Transparent" Content="Support WFUV  ↗" Foreground="#89E3FF" ToolTip="Become a member or donate at wfuv.org" HorizontalAlignment="Left"/>
 </StackPanel>
 <StackPanel Name="Setup" Visibility="Collapsed">
 <TextBlock Text="Spotify" FontSize="23" FontWeight="Bold" Margin="0,16,0,8"/>

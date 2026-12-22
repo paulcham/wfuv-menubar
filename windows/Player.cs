@@ -117,6 +117,7 @@ class Player{
  On("Mute",delegate{if(vol.Value>0){previous=vol.Value;vol.Value=0;}else vol.Value=previous;});
  On("Play",Toggle);timeout.Tick+=delegate{CheckAudio();};
  On("Station",delegate{Link("https://wfuv.org/playlist");});
+ On("Support",delegate{Link("https://wfuv.org/membership");});
  On("Settings",delegate{Setup(!E("Setup").IsVisible);});
  On("Back",delegate{Setup(false);});
  On("Dashboard",delegate{Link("https://developer.spotify.com/dashboard");});

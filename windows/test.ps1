@@ -52,6 +52,7 @@ Set-Content "WFUV.exe.old" "left over from an update"
 $app = Start-Process $exe -PassThru
 try {
     Check "the player opens, stopped" ((Find "Play").Current.Name -like "*Play live*")
+    Check "it has a Support WFUV link" ((Find "Support").Current.Name -like "Support WFUV*")
     Check "it registers for wfuv-menubar links" ((Get-ItemProperty "HKCU:\Software\Classes\wfuv-menubar\shell\open\command").'(default)' -eq "`"$exe`" `"%1`"")
     Start-Sleep 2
     Check "it removes the previous version" (-not (Test-Path "WFUV.exe.old"))
