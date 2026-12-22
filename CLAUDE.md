@@ -28,6 +28,13 @@ To release, create a GitHub release with the tag `vX.Y.Z` matching the version y
 
 Mac builds are made and tested on Paul's Mac. There's no GitHub workflow for them, because GitHub's free Mac runners often never became available. GitHub still builds and tests the Windows app.
 
+## The website
+
+- It presents the Mac and Windows apps as equals. Paul asked for this. Anything one app gets, such as a download button, a demo or install steps, the other gets too.
+- Both demos are drawn in HTML and work when clicked. The Windows one copies `windows/Player.xaml`, so change both together.
+- Visitors on Windows see the Windows app first in each pair.
+- `docs/share.png` is the picture shown when someone shares the link. It's a 1200 by 630 screenshot of the top of the page.
+
 ## The Windows app
 
 - Mike Wiesemann wrote it. Paul and Mike are both credited on the website and in the README.
@@ -37,7 +44,7 @@ Mac builds are made and tested on Paul's Mac. There's no GitHub workflow for the
 - Mac app 1.3.1 and earlier update from whichever release GitHub marks "latest", so the workflow never marks a Windows release that way. Later Mac versions don't depend on it.
 - Both apps handle `wfuv-menubar://callback` for Spotify sign-in, so one Client ID setup covers both. Change them together.
 - It has no backup stream or automatic reconnect.
-- `docs/windows.png` is `Preview.png` from the workflow's `windows` artifact. Replace it when the player's look changes. When the first Windows release is out, change "There isn't a download yet" on the website and in the README.
+- When the first Windows release is out, replace "Download coming soon" on the website with a link to that release's `WFUV.exe`, and update "There's no download yet" in the README.
 
 ## Decisions to keep
 

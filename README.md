@@ -4,7 +4,7 @@ An unofficial Mac menu bar player for [WFUV 90.7](https://wfuv.org/), by Paul Ch
 
 **[Website and download](https://paulcham.github.io/wfuv-menubar/)**
 
-![The WFUV Menu Bar website, showing the app's menu](docs/share.png)
+![The Mac app's menu and the Windows app's player, side by side](docs/share.png)
 
 ## Install
 
