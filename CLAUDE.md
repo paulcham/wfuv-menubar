@@ -6,7 +6,7 @@ WFUV Menu Bar is an unofficial Mac menu bar player for WFUV 90.7. The repo also 
 - `windows/`: the Windows app. C# and WPF on .NET Framework 4.8, with no project file.
 - `docs/`: the website, `docs/index.html`. GitHub Pages publishes this folder from `main`, so it has to stay at the top level.
 
-Unless a section says Windows, these notes are about the Mac app. Latest releases when these notes were written: Mac v1.3.1, Windows 1.0.0 (`windows-v1.0.0`).
+Unless a section says Windows, these notes are about the Mac app. Latest releases when these notes were written: Mac v1.3.1, Windows 1.0.1 (`windows-v1.0.1`).
 
 ## Working with Paul
 
