@@ -41,7 +41,7 @@ To publish a new version, create a release with a tag such as `v1.0.1` and attac
 
 WFUV Radio is a system tray player for Windows 10 and 11. It's a separate app with its own code and features, described in [its readme](windows/Readme.txt). The Spotify setup above works with it too. Like the Mac app, it checks for new versions once a day and installs one only when you click.
 
-There's no download yet. To build it, open Windows PowerShell in the `windows` folder and run:
+Download it from [the website](https://paulcham.github.io/wfuv-menubar/). To build it yourself, open Windows PowerShell in the `windows` folder and run:
 
 ```
 powershell -ExecutionPolicy Bypass -File build.ps1
@@ -49,7 +49,7 @@ powershell -ExecutionPolicy Bypass -File build.ps1
 
 This makes `WFUV.exe`, using the compiler that comes with .NET Framework 4.8.
 
-To publish a new version, run the **Windows build** workflow from the repo's Actions tab and type a version number such as `1.0.0`. It builds and tests the app, then creates the release.
+To publish a new version, run the **Windows build** workflow from the repo's Actions tab and type a version number such as `1.0.0`. It builds and tests the app, then creates the release. Then change the version in the Windows download link in `docs/index.html`.
 
 ## What's where
 

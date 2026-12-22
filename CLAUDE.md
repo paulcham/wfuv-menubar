@@ -6,7 +6,7 @@ WFUV Menu Bar is an unofficial Mac menu bar player for WFUV 90.7. The repo also 
 - `windows/`: the Windows app. C# and WPF on .NET Framework 4.8, with no project file.
 - `docs/`: the website, `docs/index.html`. GitHub Pages publishes this folder from `main`, so it has to stay at the top level.
 
-Unless a section says Windows, these notes are about the Mac app. Latest Mac release when these notes were written: v1.3.1.
+Unless a section says Windows, these notes are about the Mac app. Latest releases when these notes were written: Mac v1.3.1, Windows 1.0.0 (`windows-v1.0.0`).
 
 ## Working with Paul
 
@@ -44,7 +44,7 @@ Mac builds are made and tested on Paul's Mac. There's no GitHub workflow for the
 - Mac app 1.3.1 and earlier update from whichever release GitHub marks "latest", so the workflow never marks a Windows release that way. Later Mac versions don't depend on it.
 - Both apps handle `wfuv-menubar://callback` for Spotify sign-in, so one Client ID setup covers both. Change them together.
 - It has no backup stream or automatic reconnect.
-- When the first Windows release is out, replace "Download coming soon" on the website with a link to that release's `WFUV.exe`, and update "There's no download yet" in the README.
+- After a Windows release, change the version in the Windows download link in `docs/index.html`. An old link still works, since the app updates itself.
 
 ## Decisions to keep
 
