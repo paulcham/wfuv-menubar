@@ -57,8 +57,12 @@ try {
     Check "it removes the previous version" (-not (Test-Path "WFUV.exe.old"))
     $id = "0123456789abcdef0123456789abcdef"
     Start-Process "wfuv-menubar://connect?client=$id"
-    $box = (Find "Client").GetCurrentPattern([Windows.Automation.ValuePattern]::Pattern)
-    Check "an invite link fills in the Client ID" ($box.Current.Value -eq $id)
+    foreach ($i in 1..30) {
+        $value = (Find "Client").GetCurrentPattern([Windows.Automation.ValuePattern]::Pattern).Current.Value
+        if ($value -eq $id) { break }
+        Start-Sleep -Milliseconds 500
+    }
+    Check "an invite link fills in the Client ID (found '$value')" ($value -eq $id)
     Start-Sleep 2
     Check "only one copy is running" ((Copies) -eq 1)
 

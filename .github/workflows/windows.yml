@@ -25,7 +25,7 @@ jobs:
         shell: powershell
         working-directory: windows
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
 
       - name: Build WFUV.exe
         env:
@@ -45,7 +45,7 @@ jobs:
       - name: Test updates, links and sign-in
         run: .\test.ps1
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v5
         if: always()
         with:
           name: windows
@@ -60,7 +60,7 @@ jobs:
     permissions:
       contents: write
     steps:
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v5
         with:
           name: windows
 

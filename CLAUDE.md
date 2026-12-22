@@ -1,6 +1,6 @@
 # Notes for coding agents
 
-WFUV Menu Bar is an unofficial Mac menu bar player for WFUV 90.7. The repo also holds a separate Windows player written by a friend of Paul's.
+WFUV Menu Bar is an unofficial Mac menu bar player for WFUV 90.7. The repo also holds a separate Windows player written by Paul's friend Mike Wiesemann.
 
 - `mac/`: the Mac app. All of its code is `mac/Sources/WFUVMenuBar.swift`.
 - `windows/`: the Windows app. C# and WPF on .NET Framework 4.8, with no project file.
@@ -30,12 +30,14 @@ The GitHub Actions workflow only runs when started by hand. GitHub's free Mac ru
 
 ## The Windows app
 
-- The source came from a zip dated December 21, 2026. Only the line endings were changed (to LF). It can't be compiled on Paul's Mac, and it hasn't been built from this repo yet.
-- On Windows, run `build.ps1` from inside `windows/` to make `WFUV.exe`. `smoke.ps1` makes `Smoke.exe`, a muted live test. `Smoke.exe --preview` draws the player to `Preview.png` using the sample song data in `feed`.
-- **Never mark a Windows release as "latest" on GitHub.** The Mac updater and the website's download button both use the latest release and expect `WFUV-Menu-Bar.dmg` in it. Use a tag like `windows-v1.0.0` and create the release with `gh release create --latest=false`.
-- Its Spotify redirect is `http://127.0.0.1:49738/callback`; the Mac app's is `wfuv-menubar://callback`. A Client ID used with both apps needs both listed. Website invite links only work with the Mac app.
-- It has no updater, backup stream or automatic reconnect.
-- It adds a unique number to every song request, which skips WFUV's 15-second cache. The Mac app sends the same number for a whole 15-second window, so listeners share cached answers.
+- Mike Wiesemann wrote it. Paul and Mike are both credited on the website and in the README.
+- It can't be compiled on Paul's Mac. The **Windows build** workflow builds it and runs `windows/test.ps1` on every pull request that changes `windows/`. Those tests don't cover audio or a real Spotify approval.
+- The code has to stay within C# 5, because `build.ps1` uses the compiler that ships with .NET Framework.
+- To release, run that workflow by hand with a version number. It tags `windows-vX.Y.Z` and publishes `WFUV.exe`. The app's updater looks for that tag prefix and file name.
+- **Never mark a Windows release as "latest" on GitHub.** The Mac updater and the website's Mac download both use the latest release and expect `WFUV-Menu-Bar.dmg` in it. The workflow already avoids this.
+- Both apps handle `wfuv-menubar://callback` (Spotify sign-in) and `wfuv-menubar://connect?client=ID` (invites), so one Client ID setup covers both. Change them together.
+- It has no backup stream or automatic reconnect.
+- `docs/windows.png` is `Preview.png` from the workflow's `windows` artifact. Replace it when the player's look changes. When the first Windows release is out, change "There isn't a download yet" on the website and in the README.
 
 ## Decisions to keep
 

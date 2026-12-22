@@ -3,10 +3,10 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>WFUV Menu Bar: an unofficial WFUV player for Mac</title>
-<meta name="description" content="A small, free Mac app that plays WFUV 90.7 and shows the current artist and song in your menu bar.">
+<title>WFUV Menu Bar: unofficial WFUV players for Mac and Windows</title>
+<meta name="description" content="Small, free apps for Mac and Windows that play WFUV 90.7 and show the current artist and song.">
 <meta property="og:title" content="WFUV Menu Bar">
-<meta property="og:description" content="A small, free Mac app that plays WFUV 90.7 and shows you what's on. Unofficial, made by a listener.">
+<meta property="og:description" content="Small, free apps for Mac and Windows that play WFUV 90.7 and show you what's on. Unofficial, made by two fans of the station.">
 <meta property="og:image" content="https://paulcham.github.io/wfuv-menubar/share.png">
 <meta property="og:url" content="https://paulcham.github.io/wfuv-menubar/">
 <meta name="twitter:card" content="summary_large_image">
@@ -126,6 +126,7 @@ li p { margin-top: .25rem; }
 .copy code { font: inherit; overflow-wrap: anywhere; }
 .copy button { padding: .3rem .8rem; border-radius: 6px; background: var(--red); color: #fff; font-size: .95rem; font-weight: 650; }
 .copy button:focus-visible { outline-color: var(--ink); }
+.shot { display: block; width: 100%; max-width: 400px; height: auto; margin-inline: auto; }
 .invite { background: var(--red); color: #fff; }
 .invite[hidden] { display: none; }
 .invite p { margin-top: 1.1rem; max-width: 40rem; }
@@ -159,6 +160,7 @@ footer p + p { margin-top: .8rem; }
     <nav aria-label="Page">
       <a href="#top">WFUV Menu Bar</a>
       <a href="#install">Install</a>
+      <a href="#windows">Windows</a>
       <a href="#spotify">Spotify</a>
       <a href="https://github.com/paulcham/wfuv-menubar">Code</a>
     </nav>
@@ -209,7 +211,8 @@ footer p + p { margin-top: .8rem; }
     <p class="lede">A small, free Mac app that plays 90.7 and shows you what's on. No browser tab to lose, no window in the way.</p>
     <a class="download" id="download" href="https://github.com/paulcham/wfuv-menubar/releases/latest/download/WFUV-Menu-Bar.dmg">Download for Mac</a>
     <p class="small">For macOS 13 or later, on Apple silicon or Intel.<br>macOS blocks it the first time. <a href="#install">Here's how to open it</a>.</p>
-    <p class="small">Unofficial, and made by a listener.</p>
+    <p class="small">On a PC? <a href="#windows">There's a Windows version too</a>.</p>
+    <p class="small">Unofficial, and made by two fans of the station.</p>
   </div>
 </header>
 
@@ -243,12 +246,24 @@ footer p + p { margin-top: .8rem; }
     </div>
   </section>
 
+  <section id="windows">
+    <div class="wrap split">
+      <div>
+        <h2>On Windows, it's in the system tray</h2>
+        <p>WFUV Radio is a separate app for Windows 10 and 11, with its own player. Click its icon by the clock to open it, and click away to hide it.</p>
+        <p>It has a volume slider and a list of the last four songs you heard. You can search for a song on Spotify, like it, or follow the artist.</p>
+        <p>There isn't a download yet. Until then, <a href="https://github.com/paulcham/wfuv-menubar/tree/main/windows">the code is on GitHub</a>, with instructions for building it.</p>
+      </div>
+      <img class="shot" src="windows.png" width="760" height="892" loading="lazy" alt="The WFUV Radio player on Windows, showing Champagne by Remi Wolf, a Play live button, a volume slider, and buttons to like the song or follow the artist on Spotify.">
+    </div>
+  </section>
+
   <section class="invite" id="invite" hidden>
     <div class="wrap">
       <h2>You're invited to connect Spotify</h2>
-      <p>Connect your account to save songs and albums and follow artists from the WFUV menu. Install the app and open it once, then click this button.</p>
+      <p>Connect your account to save songs and albums and follow artists from the WFUV app on your Mac or PC. Install the app and open it once, then click this button.</p>
       <a class="connect" id="connect" href="#spotify">Connect my Spotify</a>
-      <p>Don't have the app yet? <a href="https://github.com/paulcham/wfuv-menubar/releases/latest/download/WFUV-Menu-Bar.dmg">Download it</a>, then <a href="#install">follow these steps to open it</a>.</p>
+      <p>Don't have the app yet? <a href="https://github.com/paulcham/wfuv-menubar/releases/latest/download/WFUV-Menu-Bar.dmg">Download it for Mac</a>, then <a href="#install">follow these steps to open it</a>.</p>
     </div>
   </section>
 
@@ -257,14 +272,14 @@ footer p + p { margin-top: .8rem; }
       <div>
         <h2>Saving songs to Spotify</h2>
         <p>This part is optional. Listening and looking up songs work without any setup.</p>
-        <p>Spotify only lets a personal app like this serve five people, so to use the plus and Follow buttons you set up your own free Client ID. You need Spotify Premium, and it takes about five minutes.</p>
-        <p>If a friend sent you an invite link, use that and skip all of this.</p>
+        <p>Spotify only lets a personal app like this serve five people, so to save songs and follow artists you set up your own free Client ID. You need Spotify Premium, and it takes about five minutes.</p>
+        <p>The same Client ID works in the Mac and Windows apps. If a friend sent you an invite link, use that and skip all of this.</p>
       </div>
       <ol>
         <li><h3>Create an app on Spotify's site</h3><p>Sign in at <a href="https://developer.spotify.com/dashboard">developer.spotify.com/dashboard</a> and click Create app. Any name and description will do.</p></li>
         <li><h3>Add this redirect URI</h3><div class="copy"><code id="uri">wfuv-menubar://callback</code><button type="button" id="copy">Copy</button></div><p>Then tick Web API and save.</p></li>
         <li><h3>Add yourself as a user</h3><p>On the app's page, open User Management and add your name and Spotify email.</p></li>
-        <li><h3>Connect</h3><p>Copy the Client ID. In the WFUV menu, choose Connect Spotify to Save Music, paste it in, and approve it in your browser.</p></li>
+        <li><h3>Connect</h3><p>Copy the Client ID. On a Mac, choose Connect Spotify to Save Music in the WFUV menu. On Windows, click the gear in the player. Paste it in and approve it in your browser.</p></li>
       </ol>
     </div>
   </section>
@@ -273,7 +288,8 @@ footer p + p { margin-top: .8rem; }
 <footer id="about">
   <div class="wrap">
     <div>
-      <p>WFUV Menu Bar is a fan project. It isn't affiliated with or endorsed by WFUV, Fordham University, Spotify or Apple.</p>
+      <p>Made by Paul Chamberlain (Mac) and Mike Wiesemann (Windows). We're both fans of WFUV.</p>
+      <p>This is a fan project. It isn't affiliated with or endorsed by WFUV, Fordham University, Spotify or Apple.</p>
       <p>The music comes straight from WFUV's own stream. If you love the station, <a href="https://wfuv.org/membership">become a member or donate</a>.</p>
     </div>
     <p><a href="https://github.com/paulcham/wfuv-menubar">Code on GitHub</a><br><a href="https://github.com/paulcham/wfuv-menubar/issues">Report a problem</a></p>
