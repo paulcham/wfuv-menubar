@@ -1,6 +1,6 @@
 #!/bin/bash
-# Builds the app and packs it into build/WFUV-Menu-Bar.dmg.
-# Usage: scripts/make-dmg.sh [version]
+# Builds the app and packs it into mac/build/WFUV-Menu-Bar.dmg.
+# Usage: mac/scripts/make-dmg.sh [version]
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
@@ -14,4 +14,4 @@ hdiutil verify -quiet build/WFUV-Menu-Bar.dmg
 
 # A spare copy of the app could catch Spotify's sign-in meant for the installed one.
 rm -rf "build/WFUV Menu Bar.app"
-echo "Done: build/WFUV-Menu-Bar.dmg is ready."
+echo "Done: mac/build/WFUV-Menu-Bar.dmg is ready."

@@ -1,0 +1,55 @@
+<Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" Title="WFUV Radio" Width="380" SizeToContent="Height" ShowInTaskbar="False" WindowStyle="None" ResizeMode="NoResize" AllowsTransparency="True" Background="Transparent" Topmost="True" FontFamily="Segoe UI" Foreground="#F4F8FF" FontSize="14" UseLayoutRounding="True">
+<Window.Resources>
+<Style TargetType="Button">
+<Setter Property="Background" Value="#243956"/><Setter Property="Foreground" Value="#F4F8FF"/><Setter Property="FontWeight" Value="SemiBold"/><Setter Property="Height" Value="40"/><Setter Property="Cursor" Value="Hand"/>
+<Setter Property="Template"><Setter.Value><ControlTemplate TargetType="Button">
+<Border x:Name="plate" CornerRadius="9" Background="{TemplateBinding Background}" BorderThickness="2" BorderBrush="Transparent"><ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/></Border>
+<ControlTemplate.Triggers><Trigger Property="IsMouseOver" Value="True"><Setter TargetName="plate" Property="BorderBrush" Value="#7496AB"/></Trigger><Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="plate" Property="BorderBrush" Value="Orange"/></Trigger><Trigger Property="IsPressed" Value="True"><Setter TargetName="plate" Property="Opacity" Value=".65"/></Trigger><Trigger Property="IsEnabled" Value="False"><Setter Property="Opacity" Value=".45"/></Trigger></ControlTemplate.Triggers>
+</ControlTemplate></Setter.Value></Setter></Style>
+<Style x:Key="icon" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}"><Setter Property="FontFamily" Value="Segoe MDL2 Assets"/><Setter Property="FontSize" Value="17"/><Setter Property="Width" Value="36"/><Setter Property="Height" Value="36"/><Setter Property="Background" Value="Transparent"/></Style>
+</Window.Resources>
+<Border CornerRadius="16" Background="#101C30" BorderThickness="1" BorderBrush="#45576B" Padding="20,14,20,16">
+<StackPanel>
+<DockPanel>
+<Button DockPanel.Dock="Right" Name="HideBtn" Style="{StaticResource icon}" Content="&#xE70D;" ToolTip="Hide in system tray (Esc)" AutomationProperties.Name="Hide player"/>
+<Button DockPanel.Dock="Right" Name="Settings" Style="{StaticResource icon}" Content="&#xE713;" ToolTip="Settings" AutomationProperties.Name="Settings"/>
+<StackPanel Orientation="Horizontal" VerticalAlignment="Center"><Path Fill="#89E3FF" Data="M0,9h3v10h-3z M5,3h3v22h-3z M10,6h3v16h-3z M15,0h3v28h-3z M20,8h3v12h-3z" VerticalAlignment="Center"/><TextBlock Text="WFUV" FontFamily="Segoe UI Black" FontStyle="Italic" FontSize="23" Margin="8,0,10,0"/><TextBlock Text="New York" VerticalAlignment="Center" Foreground="#AEC1D7"/></StackPanel>
+</DockPanel>
+<StackPanel Name="Main">
+<Border Margin="0,14,0,18" CornerRadius="11" Padding="0,9,0,10">
+<Border.Background><LinearGradientBrush StartPoint="0,0" EndPoint="0,1"><GradientStop Color="#274763" Offset="0"/><GradientStop Color="#192F49" Offset="1"/></LinearGradientBrush></Border.Background>
+<StackPanel><StackPanel Orientation="Horizontal" HorizontalAlignment="Center"><TextBlock Text="90.7" FontSize="34" FontWeight="Bold"/><TextBlock Text=" FM" FontWeight="Bold" Foreground="#89E3FF" Margin="2,19,0,0"/></StackPanel>
+<Canvas Name="Dial" Height="42" Width="320"/></StackPanel></Border>
+<DockPanel><TextBlock DockPanel.Dock="Right" Text="●  On air" Foreground="#FFAB87" FontWeight="SemiBold" Margin="10,7,0,0" FontSize="13"/><TextBlock Name="Song" FontWeight="Bold" FontSize="23" TextTrimming="CharacterEllipsis" Text="WFUV Radio"/></DockPanel>
+<TextBlock Name="Artist" Text="Getting song details…" Foreground="#AEC1D7" TextTrimming="CharacterEllipsis" FontSize="17"/>
+<DockPanel Margin="0,18,0,19">
+<Button Name="Play" Background="#89E3FF" Foreground="#101C30" Width="120" Height="44" Content="▶   Play live" />
+<Button Name="Mute" Style="{StaticResource icon}" Content="&#xE767;" Margin="10,0,4,0" AutomationProperties.Name="Toggle mute" ToolTip="Mute or restore sound"/>
+<TextBlock Name="Level" Width="38" DockPanel.Dock="Right" TextAlignment="Right" VerticalAlignment="Center" Foreground="#AEC1D7" FontSize="13"/>
+<Slider Name="Volume" AutomationProperties.Name="Volume" VerticalAlignment="Center" Minimum="0" Maximum="100" Value="55" IsMoveToPointEnabled="True" LargeChange="5"/>
+</DockPanel>
+<Grid><Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition/></Grid.ColumnDefinitions>
+<Button Name="Save" Content="♡  Like on Spotify" Margin="0,0,4,0"/><Button Name="Follow" Grid.Column="1" Content="＋  Follow artist" Margin="4,0,0,0"/></Grid>
+<Border Height="1" Background="#304059" Margin="0,18,0,6"/>
+<DockPanel><Button Name="Recent" Background="Transparent" Content="Recently played  ⌄" HorizontalAlignment="Left"/><Button Name="Search" Style="{StaticResource icon}" Content="&#xE721;" ToolTip="Search Spotify" AutomationProperties.Name="Search Spotify" DockPanel.Dock="Right"/><Button Name="Station" HorizontalAlignment="Right" Background="Transparent" Content="Full playlist  ↗" Foreground="#89E3FF"/></DockPanel>
+<StackPanel Name="History" Visibility="Collapsed"><TextBlock Text="Previous songs will appear here as you listen." Foreground="#AEC1D7"/></StackPanel>
+</StackPanel>
+<StackPanel Name="Setup" Visibility="Collapsed">
+<TextBlock Text="Spotify" FontSize="23" FontWeight="Bold" Margin="0,16,0,8"/>
+<StackPanel Name="Guide">
+<TextBlock TextWrapping="Wrap" Foreground="#C2D2E4" Text="Radio works without signing in. To like songs and follow artists, create a Web API app with your Spotify Premium account."/>
+<Button Name="Dashboard" Content="Open Spotify dashboard  ↗" Margin="0,12"/>
+<TextBlock TextWrapping="Wrap" Text="Add this redirect URI and save your settings."/>
+<Button Name="Copy" Content="wfuv-menubar://callback   ⧉" ToolTip="Copy redirect URI" Margin="0,8,0,12"/>
+<TextBlock Text="Paste your Client ID" Margin="0,0,0,6"/>
+<TextBox Name="Client" AutomationProperties.Name="Spotify Client ID" Padding="7" MaxLength="32"/>
+</StackPanel>
+<Button Name="Connect" Content="Connect Spotify" Background="#89E3FF" Foreground="#101C30" Margin="0,14,0,6"/>
+<Button Name="Back" Content="Back to radio"/>
+<Button Name="Updates" Content="Check for updates" Background="Transparent" Margin="0,8,0,0"/>
+<Button Name="Quit" Content="Quit WFUV" Background="Transparent" Margin="0,8,0,0"/>
+</StackPanel>
+<Button Name="Update" Background="#89E3FF" Foreground="#101C30" Margin="0,14,0,0" Visibility="Collapsed"/>
+<TextBlock Name="Notice" TextWrapping="Wrap" Foreground="#FFBD99" Margin="0,6,0,0" Visibility="Collapsed"/>
+</StackPanel></Border></Window>
+

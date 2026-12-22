@@ -1,8 +1,12 @@
 # Notes for coding agents
 
-WFUV Menu Bar is an unofficial Mac menu bar player for WFUV 90.7. The whole app is `Sources/WFUVMenuBar.swift`. The website is `docs/index.html`, published with GitHub Pages from the `docs` folder on `main`.
+WFUV Menu Bar is an unofficial Mac menu bar player for WFUV 90.7. The repo also holds a separate Windows player written by a friend of Paul's.
 
-Latest release when these notes were written: v1.3.1.
+- `mac/`: the Mac app. All of its code is `mac/Sources/WFUVMenuBar.swift`.
+- `windows/`: the Windows app. C# and WPF on .NET Framework 4.8, with no project file.
+- `docs/`: the website, `docs/index.html`. GitHub Pages publishes this folder from `main`, so it has to stay at the top level.
+
+Unless a section says Windows, these notes are about the Mac app. Latest Mac release when these notes were written: v1.3.1.
 
 ## Working with Paul
 
@@ -10,19 +14,28 @@ Latest release when these notes were written: v1.3.1.
 - Explain things in plain language. Give him exact commands to paste.
 - Before giving him a DMG to publish, check that it holds the version and the change you expect. A stale build went out once.
 
-## Building and releasing
+## Building and releasing the Mac app
 
 Build on a Mac with Apple's Command Line Tools:
 
 ```
-scripts/make-dmg.sh 1.3.2
+mac/scripts/make-dmg.sh 1.3.2
 ```
 
-This builds a universal app and `build/WFUV-Menu-Bar.dmg`. The two `ld: warning ... missing arch 'x86_64'` lines are expected.
+This builds a universal app and `mac/build/WFUV-Menu-Bar.dmg`. The two `ld: warning ... missing arch 'x86_64'` lines are expected.
 
 To release, create a GitHub release with the tag `vX.Y.Z` matching the version you built, and attach the DMG. Keep the file name `WFUV-Menu-Bar.dmg`: the website's download button and the app's updater both look for it. The updater also checks the file's SHA-256 against the digest GitHub shows for it, and checks the version inside the app matches the tag.
 
 The GitHub Actions workflow only runs when started by hand. GitHub's free Mac runners sat queued for over 20 minutes, so releases are built on Paul's Mac.
+
+## The Windows app
+
+- The source came from a zip dated December 21, 2026. Only the line endings were changed (to LF). It can't be compiled on Paul's Mac, and it hasn't been built from this repo yet.
+- On Windows, run `build.ps1` from inside `windows/` to make `WFUV.exe`. `smoke.ps1` makes `Smoke.exe`, a muted live test. `Smoke.exe --preview` draws the player to `Preview.png` using the sample song data in `feed`.
+- **Never mark a Windows release as "latest" on GitHub.** The Mac updater and the website's download button both use the latest release and expect `WFUV-Menu-Bar.dmg` in it. Use a tag like `windows-v1.0.0` and create the release with `gh release create --latest=false`.
+- Its Spotify redirect is `http://127.0.0.1:49738/callback`; the Mac app's is `wfuv-menubar://callback`. A Client ID used with both apps needs both listed. Website invite links only work with the Mac app.
+- It has no updater, backup stream or automatic reconnect.
+- It adds a unique number to every song request, which skips WFUV's 15-second cache. The Mac app sends the same number for a whole 15-second window, so listeners share cached answers.
 
 ## Decisions to keep
 
@@ -40,4 +53,4 @@ The GitHub Actions workflow only runs when started by hand. GitHub's free Mac ru
   `log show --last 1d --style compact --predicate 'subsystem == "io.github.paulcham.wfuv-menubar"'`
 - **Intel Macs:** the Intel half of the app has never been run.
 - **Updater uses `hdiutil`,** which Apple has started deprecating. If it stops working, updates fall back to the download page.
-- **Ideas set aside:** a Windows version, and Apple Music saving.
+- **Idea set aside:** Apple Music saving.

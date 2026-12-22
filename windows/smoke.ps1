@@ -1,0 +1,4 @@
+param([ValidatePattern('^\d+\.\d+\.\d+$')][string]$Version="0.0.0")
+"[assembly:System.Reflection.AssemblyTitle(`"WFUV Radio`")][assembly:System.Reflection.AssemblyProduct(`"WFUV Radio`")][assembly:System.Reflection.AssemblyVersion(`"$Version`")]" | Set-Content Version.cs
+$framework="C:\Windows\Microsoft.NET\Framework64\v4.0.30319"
+& "$framework\csc.exe" /nologo /lib:C:\Windows\System32\WinMetadata /r:Windows.Media.winmd,Windows.Foundation.winmd,Windows.Storage.winmd,System.Runtime.WindowsRuntime.dll,C:\Windows\Microsoft.NET\assembly\GAC_MSIL\System.Runtime\v4.0_4.0.0.0__b03f5f7f11d50a3a\System.Runtime.dll /target:exe /define:TEST /optimize+ /out:Smoke.exe /win32icon:radio.ico /lib:"$framework\WPF" /r:PresentationFramework.dll,PresentationCore.dll,WindowsBase.dll,System.Xaml.dll,System.Net.Http.dll,System.Web.Extensions.dll,System.Web.dll,System.Security.dll /resource:Player.xaml Player.cs Spotify.cs Links.cs Updater.cs Version.cs

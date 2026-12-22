@@ -1,2 +1,7 @@
 build/
 .DS_Store
+
+# Windows build output
+windows/*.exe
+windows/Preview.png
+windows/Version.cs

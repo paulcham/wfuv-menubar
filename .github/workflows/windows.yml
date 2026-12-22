@@ -1,0 +1,75 @@
+name: Windows build
+
+# Builds and tests the Windows app when a pull request changes it.
+# To release a version, run it by hand from the Actions tab and type the version number.
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Version to release, such as 1.0.0
+        required: true
+  pull_request:
+    paths:
+      - windows/**
+      - .github/workflows/windows.yml
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        shell: powershell
+        working-directory: windows
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build WFUV.exe
+        env:
+          VERSION: ${{ inputs.version || '0.0.0' }}
+        run: |
+          .\build.ps1 -Version $env:VERSION
+          if ($LASTEXITCODE -ne 0 -or -not (Test-Path WFUV.exe)) { throw "WFUV.exe didn't build." }
+          Get-FileHash WFUV.exe
+
+      - name: Draw the player
+        run: |
+          .\smoke.ps1
+          if ($LASTEXITCODE -ne 0 -or -not (Test-Path Smoke.exe)) { throw "Smoke.exe didn't build." }
+          .\Smoke.exe --preview
+          if ($LASTEXITCODE -ne 0 -or -not (Test-Path Preview.png)) { throw "The player didn't draw." }
+
+      - name: Test updates, links and sign-in
+        run: .\test.ps1
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: windows
+          path: |
+            windows/WFUV.exe
+            windows/Preview.png
+
+  release:
+    if: github.event_name == 'workflow_dispatch'
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: windows
+
+      # Never "latest": the Mac app's updater and the website's Mac download use that release.
+      - name: Publish the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ inputs.version }}
+        run: |
+          gh release create "windows-v$VERSION" WFUV.exe --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
+            --latest=false --title "WFUV Radio for Windows $VERSION" \
+            --notes "Download **WFUV.exe** and open it. Needs Windows 10 or 11. Windows may warn that it doesn't recognize the app, because it isn't signed."
