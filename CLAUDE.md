@@ -1,8 +1,12 @@
 # Notes for coding agents
 
-WFUV Menu Bar is an unofficial Mac menu bar player for WFUV 90.7. The whole app is `Sources/WFUVMenuBar.swift`. The website is `docs/index.html`, published with GitHub Pages from the `docs` folder on `main`.
+WFUV Menu Bar is an unofficial Mac menu bar player for WFUV 90.7. The repo also holds a separate Windows player written by Paul's friend Mike Wiesemann.
 
-Latest release when these notes were written: v1.3.1.
+- `mac/`: the Mac app. All of its code is `mac/Sources/WFUVMenuBar.swift`.
+- `windows/`: the Windows app. C# and WPF on .NET Framework 4.8, with no project file.
+- `docs/`: the website, `docs/index.html`. GitHub Pages publishes this folder from `main`, so it has to stay at the top level.
+
+Unless a section says Windows, these notes are about the Mac app. Latest releases when these notes were written: Mac v1.3.1, Windows 1.0.0 (`windows-v1.0.0`).
 
 ## Working with Paul
 
@@ -10,25 +14,43 @@ Latest release when these notes were written: v1.3.1.
 - Explain things in plain language. Give him exact commands to paste.
 - Before giving him a DMG to publish, check that it holds the version and the change you expect. A stale build went out once.
 
-## Building and releasing
+## Building and releasing the Mac app
 
 Build on a Mac with Apple's Command Line Tools:
 
 ```
-scripts/make-dmg.sh 1.3.2
+mac/scripts/make-dmg.sh 1.3.2
 ```
 
-This builds a universal app and `build/WFUV-Menu-Bar.dmg`. The two `ld: warning ... missing arch 'x86_64'` lines are expected.
+This builds a universal app and `mac/build/WFUV-Menu-Bar.dmg`. The two `ld: warning ... missing arch 'x86_64'` lines are expected.
 
-To release, create a GitHub release with the tag `vX.Y.Z` matching the version you built, and attach the DMG. Keep the file name `WFUV-Menu-Bar.dmg`: the website's download button and the app's updater both look for it. The updater also checks the file's SHA-256 against the digest GitHub shows for it, and checks the version inside the app matches the tag.
+To release, create a GitHub release with the tag `vX.Y.Z` matching the version you built, and attach the DMG. Keep the file name `WFUV-Menu-Bar.dmg`, because the app's updater looks for it. Then change the version in the download link in `docs/index.html`; an old link still works, since the app updates itself. The updater takes the newest `vX.Y.Z` release that has the DMG and ignores Windows releases. It also checks the file's SHA-256 against the digest GitHub shows for it, and checks the version inside the app matches the tag.
 
-The GitHub Actions workflow only runs when started by hand. GitHub's free Mac runners sat queued for over 20 minutes, so releases are built on Paul's Mac.
+Mac builds are made and tested on Paul's Mac. There's no GitHub workflow for them, because GitHub's free Mac runners often never became available. GitHub still builds and tests the Windows app.
+
+## The website
+
+- It presents the Mac and Windows apps as equals. Paul asked for this. Anything one app gets, such as a download button, a demo or install steps, the other gets too.
+- Both demos are drawn in HTML and work when clicked. The Windows one copies `windows/Player.xaml`, so change both together.
+- Visitors on Windows see the Windows app first in each pair.
+- `docs/share.png` is the picture shown when someone shares the link. It's a 1200 by 630 screenshot of the top of the page.
+
+## The Windows app
+
+- Mike Wiesemann wrote it. Paul and Mike are both credited on the website and in the README.
+- It can't be compiled on Paul's Mac. The **Windows build** workflow builds it and runs `windows/test.ps1` on every pull request that changes `windows/`. Those tests don't cover audio or a real Spotify approval.
+- The code has to stay within C# 5, because `build.ps1` uses the compiler that ships with .NET Framework.
+- To release, run that workflow by hand with a version number. It tags `windows-vX.Y.Z` and publishes `WFUV.exe`. The app's updater looks for that tag prefix and file name.
+- Mac app 1.3.1 and earlier update from whichever release GitHub marks "latest", so the workflow never marks a Windows release that way. Later Mac versions don't depend on it.
+- Both apps handle `wfuv-menubar://callback` for Spotify sign-in, so one Client ID setup covers both. Change them together.
+- It has no backup stream or automatic reconnect.
+- After a Windows release, change the version in the Windows download link in `docs/index.html`. An old link still works, since the app updates itself.
 
 ## Decisions to keep
 
 - **Never start playing on launch,** including after installs and updates. Paul asked for this.
 - **Unofficial:** the app and site say it isn't affiliated with WFUV, Fordham, Spotify or Apple, and don't use WFUV's logo. The menu bar "WFUV" lettering is drawn in code.
-- **No Spotify Client ID in the repo.** Spotify development mode allows five users per Client ID, so each person enters their own, or opens an invite link (`?invite=CLIENT_ID` on the website) from someone who added them under User Management.
+- **No Spotify Client ID in the repo.** Spotify development mode allows five users per Client ID, so each person enters their own. Invite links, which passed a Client ID to a friend, were removed in December 2026. Paul decided against them.
 - **No Apple Developer membership yet.** So people use "Open Anyway" on first install, and macOS asks for a password after updates if Spotify is connected (keychain). Apple Music saving would also need the membership.
 - **Row buttons are one drawn set** (`RowIcon`): same 18-point grid, line weight and label color, green only for done states. The website's demo menu uses the same shapes, so change both together.
 - **Streams:** the 128k MP3 stream first, the 64k AAC+ stream as backup, both listed on wfuv.org/listen. Song details come from `wfuv.org/playlist/now-playing`, polled no faster than WFUV's 15-second cache window.
@@ -40,4 +62,4 @@ The GitHub Actions workflow only runs when started by hand. GitHub's free Mac ru
   `log show --last 1d --style compact --predicate 'subsystem == "io.github.paulcham.wfuv-menubar"'`
 - **Intel Macs:** the Intel half of the app has never been run.
 - **Updater uses `hdiutil`,** which Apple has started deprecating. If it stops working, updates fall back to the download page.
-- **Ideas set aside:** a Windows version, and Apple Music saving.
+- **Idea set aside:** Apple Music saving.

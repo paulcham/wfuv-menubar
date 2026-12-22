@@ -242,9 +242,8 @@ enum SpotifyError: LocalizedError {
         case .signInFailed(let reason):
             return "Spotify sign-in didn't finish: \(reason)"
         case .status(403):
-            return "Spotify refused the request. If someone sent you an invite link, ask them to add the email on your "
-                + "Spotify account. If you use your own Client ID, add yourself under User Management on "
-                + "developer.spotify.com and check that you have Premium."
+            return "Spotify refused the request. Add yourself under User Management on developer.spotify.com, "
+                + "and check that you have Premium."
         case .status(429):
             return "Spotify is limiting requests right now. Try again in a minute."
         case .status(let code):
@@ -530,6 +529,8 @@ struct Release: Decodable {
         let digest: String?
     }
     let tag_name: String
+    let draft: Bool
+    let prerelease: Bool
     let assets: [Asset]
 
     var version: String { tag_name.hasPrefix("v") ? String(tag_name.dropFirst()) : tag_name }
@@ -558,7 +559,8 @@ enum UpdateError: LocalizedError {
 
 /// Finds new versions on GitHub and swaps them in. Nothing is installed without a click.
 enum Updater {
-    private static let latestURL = URL(string: "https://api.github.com/repos/paulcham/wfuv-menubar/releases/latest")!
+    private static let releasesURL = URL(
+        string: "https://api.github.com/repos/paulcham/wfuv-menubar/releases?per_page=100")!
     private static let installerName = "WFUV-Menu-Bar.dmg"
     private static let appName = "WFUV Menu Bar.app"
 
@@ -566,14 +568,25 @@ enum Updater {
         Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "0.0.0"
     }
 
-    /// Returns the latest release if it's newer than this copy.
+    /// The newest Mac release. The Windows app's releases are in the same list, tagged windows-vX.Y.Z.
+    static func newest(in releases: [Release]) -> Release? {
+        releases
+            .filter { release in
+                !release.draft && !release.prerelease && release.tag_name.hasPrefix("v")
+                    && release.assets.contains { $0.name == installerName }
+            }
+            .max { $0.version.compare($1.version, options: .numeric) == .orderedAscending }
+    }
+
+    /// Returns the newest release if it's newer than this copy.
     static func findUpdate() async throws -> Release? {
-        let request = URLRequest(url: latestURL, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 15)
+        let request = URLRequest(url: releasesURL, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 15)
         guard let (data, response) = try? await URLSession.shared.data(for: request),
               (response as? HTTPURLResponse)?.statusCode == 200,
-              let release = try? JSONDecoder().decode(Release.self, from: data) else {
+              let releases = try? JSONDecoder().decode([Release].self, from: data) else {
             throw UpdateError.cannotCheck
         }
+        guard let release = newest(in: releases) else { return nil }
         let isNewer = release.version.compare(currentVersion, options: .numeric) == .orderedDescending
         return isNewer ? release : nil
     }
@@ -1251,11 +1264,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     /// Spotify sends the browser back here after sign-in.
     func application(_ application: NSApplication, open urls: [URL]) {
-        guard let url = urls.first(where: { $0.scheme == "wfuv-menubar" }) else { return }
-        if url.host == "connect" {
-            acceptInvite(url)
-            return
-        }
+        guard let url = urls.first(where: { $0.scheme == "wfuv-menubar" && $0.host == "callback" }) else { return }
         Task {
             do {
                 try await spotify.finishSignIn(with: url)
@@ -1287,7 +1296,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let alert = NSAlert()
         alert.messageText = "Enter your Spotify Client ID"
         alert.informativeText = "Saving music needs a free Client ID from Spotify and a Premium account. It takes about "
-            + "five minutes to set up. If a friend sent you an invite link, use that instead."
+            + "five minutes to set up."
         alert.accessoryView = field
         alert.addButton(withTitle: "Connect")
         alert.addButton(withTitle: "Cancel")
@@ -1308,26 +1317,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         default:
             break
         }
-    }
-
-    /// Handles an invite link, which carries the Client ID of someone who has added this person
-    /// to their Spotify app. Asks first, because any website could send a link like this.
-    private func acceptInvite(_ url: URL) {
-        let clientID = URLComponents(url: url, resolvingAgainstBaseURL: false)?
-            .queryItems?.first { $0.name == "client" }?.value ?? ""
-        guard isClientID(clientID) else { return }
-
-        let alert = NSAlert()
-        alert.messageText = "Connect your Spotify?"
-        alert.informativeText = "Someone invited you to save music to Spotify from WFUV Menu Bar. "
-            + "Only continue if you know who sent the link. You'll approve it on Spotify's site next."
-        alert.addButton(withTitle: "Connect")
-        alert.addButton(withTitle: "Cancel")
-        NSApp.activate(ignoringOtherApps: true)
-        guard alert.runModal() == .alertFirstButtonReturn else { return }
-        UserDefaults.standard.set(StreamingService.spotify.rawValue, forKey: "streamingService")
-        use(.spotify)
-        connect(clientID: clientID)
     }
 
     private func isClientID(_ text: String) -> Bool {

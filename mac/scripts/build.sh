@@ -1,6 +1,6 @@
 #!/bin/bash
-# Builds "WFUV Menu Bar.app" into the build folder, for both Apple silicon and Intel Macs.
-# Usage: scripts/build.sh [version]
+# Builds "WFUV Menu Bar.app" into mac/build, for both Apple silicon and Intel Macs.
+# Usage: mac/scripts/build.sh [version]
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
@@ -26,4 +26,4 @@ plutil -replace CFBundleVersion -string "$VERSION" "$APP/Contents/Info.plist"
 # "-" is a local signature, not one registered with Apple.
 codesign --force --sign - "$APP"
 codesign --verify --strict "$APP"
-echo "Built $APP ($VERSION)"
+echo "Built mac/$APP ($VERSION)"
