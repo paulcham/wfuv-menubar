@@ -4,7 +4,7 @@ An unofficial Mac menu bar player for [WFUV 90.7](https://wfuv.org/), by Paul Ch
 
 **[Website and download](https://paulcham.github.io/wfuv-menubar/)**
 
-![The Mac app's menu and the Windows app's player, side by side](docs/share.png)
+![The Mac app's City Dial look and the Windows app's player, side by side](docs/share.png)
 
 ## Install
 
@@ -14,7 +14,11 @@ Needs macOS 13 or later. Works on Apple silicon and Intel Macs.
 2. Open the app. macOS blocks it because Apple hasn't checked it. Click **Done**.
 3. Go to **System Settings > Privacy & Security**, scroll to Security, and click **Open Anyway**.
 
-The app checks for new versions once a day. When there's one, its menu shows **Update to Version…**, which installs it.
+The app checks for new versions once a day. When there's one, a dot appears on the settings icon. Open settings and click **Update to Version…** to install it. In the Basic look, it's in the menu.
+
+## Looks
+
+The app opens as City Dial, an FM dial with a New York skyline. The other looks are Pocket Radio, Hi-Fi Glass, Song Poster and Basic, a standard Mac menu. They all do the same things. To switch, click the settings icon, or choose **Look** in the Basic menu.
 
 ## Saving to Spotify
 
@@ -61,8 +65,10 @@ To publish a new version, run the **Windows build** workflow from the repo's Act
 
 | Path | What it is |
 |---|---|
-| `mac/Sources/WFUVMenuBar.swift` | The whole Mac app |
-| `mac/Resources/` | App icon, app details, installer background |
+| `mac/Sources/WFUVMenuBar.swift` | The Mac app: playback, Spotify, updates and the Basic menu |
+| `mac/Sources/Panels.swift` | The four designed looks and their settings |
+| `mac/Sources/SoundLevels.swift` | Measures the music so the looks can move with it |
+| `mac/Resources/` | App icon, app details, fonts, installer background |
 | `mac/scripts/` | Build and DMG scripts |
 | `windows/` | The Windows app and its build scripts |
 | `docs/` | The website |
@@ -79,4 +85,4 @@ The Windows app connects to WFUV, to GitHub once a day for updates, and to Spoti
 
 This is a fan project. It isn't affiliated with or endorsed by WFUV, Fordham University, Spotify or Apple. If you love the station, [become a member or donate](https://wfuv.org/membership).
 
-The website uses the Archivo typeface, licensed under the [SIL Open Font License](docs/fonts/OFL.txt).
+The website uses the Archivo typeface, licensed under the [SIL Open Font License](docs/fonts/OFL.txt). The Mac app and its demo on the website use Bricolage Grotesque, Hanken Grotesk, Jost, League Gothic and Bowlby One under the same license. There's a copy of each license beside the fonts, in [`mac/Resources/Fonts`](mac/Resources/Fonts) and [`docs/fonts`](docs/fonts).
