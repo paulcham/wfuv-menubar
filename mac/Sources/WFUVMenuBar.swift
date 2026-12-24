@@ -232,7 +232,7 @@ enum SpotifyError: LocalizedError {
     var errorDescription: String? {
         switch self {
         case .notConnected:
-            return "Your Spotify sign-in has expired. Choose Connect Spotify in the menu to sign in again."
+            return "Your Spotify sign-in has expired. Choose Connect Spotify to sign in again."
         case .badClientID:
             return "That doesn't look like a Client ID. It's 32 letters and numbers, "
                 + "shown on your app's page at developer.spotify.com."
@@ -1002,7 +1002,7 @@ final class FollowButton: MenuButton {
 // MARK: - App
 
 @MainActor
-final class AppDelegate: NSObject, NSApplicationDelegate {
+final class AppDelegate: NSObject, NSApplicationDelegate, PanelActions {
     private let statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
     private let player = AVPlayer()
 
@@ -1032,6 +1032,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     private var service = StreamingService.spotify
     private var serviceItems: [NSMenuItem] = []
+
+    /// The Basic look is this menu. The others are drawn in Panels.swift.
+    private let menu = NSMenu()
+    private var lookItems: [NSMenuItem] = []
+    private let panelModel = PanelModel()
+    private lazy var panel = PanelController(model: panelModel)
 
     private enum LookupState {
         case checking, notFound, found
@@ -1063,6 +1069,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let savedService = UserDefaults.standard.string(forKey: "streamingService")
             .flatMap(StreamingService.init(rawValue:))
         buildMenu()
+        use(Look.saved)
         use(savedService ?? .spotify)
         setUpMediaKeys()
 
@@ -1100,6 +1107,50 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
     }
 
+    // MARK: Looks
+
+    @objc private func chooseLookItem(_ sender: NSMenuItem) {
+        if let look = (sender.representedObject as? String).flatMap(Look.init(rawValue:)) { chooseLook(look) }
+    }
+
+    /// Switches right away and leaves the new look open, so it's easy to try them all.
+    func chooseLook(_ look: Look) {
+        let previous = panelModel.look
+        guard look != previous else { return }
+        Look.saved = look
+        use(look)
+        guard look == .basic || previous == .basic else { return }  // The open panel redraws itself.
+        closeDropdown()
+        DispatchQueue.main.async {
+            if look == .basic { self.statusItem.button?.performClick(nil) } else { self.togglePanel() }
+        }
+    }
+
+    private func use(_ look: Look) {
+        panelModel.look = look
+        for item in lookItems {
+            item.state = item.representedObject as? String == look.rawValue ? .on : .off
+        }
+        // With a menu attached, macOS opens it on a click. Without one, the click comes to togglePanel.
+        statusItem.menu = look == .basic ? menu : nil
+    }
+
+    @objc private func togglePanel() {
+        guard let button = statusItem.button else { return }
+        if panel.isOpen { panel.close() } else { panel.open(under: button) }
+    }
+
+    private func closeDropdown() {
+        menu.cancelTracking()
+        panel.close()
+    }
+
+    /// Before showing an alert, which would otherwise open behind the panel.
+    private func comeForward() {
+        closeDropdown()
+        NSApp.activate(ignoringOtherApps: true)
+    }
+
     // MARK: Updates
 
     /// Looks once a day. A new version only changes the menu item; it never interrupts.
@@ -1112,6 +1163,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     private func showInMenu(_ update: Release) {
         updateItem.title = "Update to Version \(update.version)…"
+        panelModel.hasUpdate = true
+        render()
     }
 
     @objc func updateItemClicked() {
@@ -1137,7 +1190,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             + "The app will close and reopen. If WFUV is playing, press Play again afterward."
         alert.addButton(withTitle: "Update")
         alert.addButton(withTitle: "Not Now")
-        NSApp.activate(ignoringOtherApps: true)
+        comeForward()
         guard alert.runModal() == .alertFirstButtonReturn else { return }
 
         isUpdating = true
@@ -1165,7 +1218,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         alert.informativeText = error.localizedDescription
         alert.addButton(withTitle: "Open Download Page")
         alert.addButton(withTitle: "Cancel")
-        NSApp.activate(ignoringOtherApps: true)
+        comeForward()
         if alert.runModal() == .alertFirstButtonReturn { NSWorkspace.shared.open(websiteURL) }
     }
 
@@ -1173,7 +1226,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let alert = NSAlert()
         alert.messageText = message
         alert.informativeText = details
-        NSApp.activate(ignoringOtherApps: true)
+        comeForward()
         alert.runModal()
     }
 
@@ -1183,11 +1236,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let alert = NSAlert()
         alert.messageText = "Which streaming service do you use?"
         alert.informativeText = "WFUV will open songs, artists and albums there. "
-            + "You can change this any time under Streaming Service in the menu."
+            + "You can change this any time in the app's settings."
         for service in StreamingService.allCases {
             alert.addButton(withTitle: service.name)
         }
-        NSApp.activate(ignoringOtherApps: true)
+        comeForward()
         let choice = alert.runModal() == .alertFirstButtonReturn ? StreamingService.spotify : .appleMusic
         UserDefaults.standard.set(choice.rawValue, forKey: "streamingService")
         use(choice)
@@ -1195,6 +1248,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     @objc func chooseService(_ sender: NSMenuItem) {
         guard let choice = (sender.representedObject as? String).flatMap(StreamingService.init(rawValue:)) else { return }
+        chooseService(named: choice)
+    }
+
+    func chooseService(named choice: StreamingService) {
         UserDefaults.standard.set(choice.rawValue, forKey: "streamingService")
         use(choice)
     }
@@ -1218,14 +1275,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     /// Copies a web link that works for anyone, with or without the service's app.
-    private func copyLink(_ kind: MusicLink.Kind, from row: SongRowView) {
+    func copyLink(_ kind: MusicLink.Kind, onCopied: @escaping @MainActor () -> Void) {
         let link = currentLink(kind)
         let service = self.service
         func putOnClipboard(_ page: URL?) {
             guard let url = page ?? service.searchPage(for: link.searchText) else { return }
             NSPasteboard.general.clearContents()
             NSPasteboard.general.setString(url.absoluteString, forType: .string)
-            row.showLinkCopied()
+            onCopied()
         }
 
         if service == .spotify {
@@ -1243,8 +1300,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
     }
 
-    private func open(_ kind: MusicLink.Kind) {
-        statusItem.menu?.cancelTracking()
+    func open(_ kind: MusicLink.Kind) {
+        closeDropdown()
         let link = currentLink(kind)
         guard service == .appleMusic else {
             if let page = spotifyPage(for: link), NSWorkspace.shared.open(page) { return }
@@ -1277,6 +1334,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     @objc func spotifyStatusClicked() {
+        closeDropdown()
         guard spotify.isConnected else {
             if spotifyClientID.isEmpty { enterClientID() } else { spotify.startSignIn() }
             return
@@ -1302,7 +1360,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         alert.addButton(withTitle: "Cancel")
         alert.addButton(withTitle: "How to Get One")
         alert.window.initialFirstResponder = field
-        NSApp.activate(ignoringOtherApps: true)
+        comeForward()
 
         switch alert.runModal() {
         case .alertFirstButtonReturn:
@@ -1330,10 +1388,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         spotify.startSignIn()
     }
 
+    func saveOrFollow(_ kind: MusicLink.Kind) {
+        switch kind {
+        case .song: toggleSaved(spotifyMatch?.uri)
+        case .artist: followOrUnfollowArtist()
+        case .album: toggleSaved(albumURI)
+        }
+    }
+
     private func followOrUnfollowArtist() {
         guard spotify.canFollowArtists else {
             // This sign-in predates the permission to follow artists, so ask for it now.
-            statusItem.menu?.cancelTracking()
+            closeDropdown()
             spotify.startSignIn()
             return
         }
@@ -1394,7 +1460,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             } catch {
                 pendingURIs.remove(uri)
                 mark(uri, saved: !save)
-                statusItem.menu?.cancelTracking()
+                closeDropdown()
                 show(error)
             }
         }
@@ -1460,7 +1526,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let alert = NSAlert()
         alert.messageText = "Spotify"
         alert.informativeText = error.localizedDescription
-        NSApp.activate(ignoringOtherApps: true)
+        comeForward()
         alert.runModal()
     }
 
@@ -1504,6 +1570,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         // Keep as much as WFUV will send. Its server gives about 10 seconds up front, then
         // sends live audio only as fast as it plays, so the cushion can't grow beyond that.
         item.preferredForwardBufferDuration = 30
+        // The Basic menu has nothing that moves with the music.
+        if panelModel.look != .basic { panelModel.levels.attach(to: item) }
         player.replaceCurrentItem(with: item)
         player.play()
         render()
@@ -1598,7 +1666,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     // MARK: Menu bar
 
     private func buildMenu() {
-        let menu = NSMenu()
         menu.autoenablesItems = false
         headerItem.isEnabled = false
         menu.addItem(headerItem)
@@ -1607,12 +1674,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         albumRow.onOpen = { [weak self] in self?.open(.album) }
         for (row, kind) in [(songRow, MusicLink.Kind.song), (artistRow, .artist), (albumRow, .album)] {
             row.onCopyLink = { [weak self, weak row] in
-                if let row { self?.copyLink(kind, from: row) }
+                self?.copyLink(kind) { row?.showLinkCopied() }
             }
         }
-        songRow.onAction = { [weak self] in self?.toggleSaved(self?.spotifyMatch?.uri) }
-        artistRow.onAction = { [weak self] in self?.followOrUnfollowArtist() }
-        albumRow.onAction = { [weak self] in self?.toggleSaved(self?.albumURI) }
+        songRow.onAction = { [weak self] in self?.saveOrFollow(.song) }
+        artistRow.onAction = { [weak self] in self?.saveOrFollow(.artist) }
+        albumRow.onAction = { [weak self] in self?.saveOrFollow(.album) }
         for (item, row) in [(songItem, songRow), (artistItem, artistRow), (albumItem, albumRow)] {
             item.view = row
             menu.addItem(item)
@@ -1623,6 +1690,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         playItem.target = self
         menu.addItem(playItem)
         menu.addItem(.separator())
+
+        let lookMenu = NSMenu()
+        for look in Look.allCases {
+            let item = NSMenuItem(title: look.name, action: #selector(chooseLookItem(_:)), keyEquivalent: "")
+            item.target = self
+            item.representedObject = look.rawValue
+            lookItems.append(item)
+            lookMenu.addItem(item)
+        }
+        let lookItem = NSMenuItem(title: "Look", action: nil, keyEquivalent: "")
+        lookItem.submenu = lookMenu
+        menu.addItem(lookItem)
 
         let serviceMenu = NSMenu()
         for service in StreamingService.allCases {
@@ -1660,7 +1739,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         quit.target = NSApp
         menu.addItem(quit)
 
-        statusItem.menu = menu
+        statusItem.button?.target = self
+        statusItem.button?.action = #selector(togglePanel)
+        statusItem.button?.sendAction(on: .leftMouseDown)
+        panelModel.actions = self
         statusItem.autosaveName = "WFUV"
         NSApp.mainMenu = makeEditMenu()
     }
@@ -1681,6 +1763,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     @objc func openSupportPage() {
+        closeDropdown()
         NSWorkspace.shared.open(supportURL)
     }
 
@@ -1692,7 +1775,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         credits.append(NSAttributedString(
             string: "Website and updates",
             attributes: [.font: NSFont.systemFont(ofSize: 11), .link: websiteURL]))
-        NSApp.activate(ignoringOtherApps: true)
+        comeForward()
         NSApp.orderFrontStandardAboutPanel(options: [.credits: credits])
     }
 
@@ -1730,24 +1813,44 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         fillRows(visible: showsSong)
         renderSpotifyStatus(visible: showsSong)
         playItem.title = wantsToPlay ? "Pause" : "Play"
+        fillPanel(showsSong: showsSong)
 
         updateSystemNowPlaying()
     }
 
+    /// Hands the designed looks the same text and buttons the menu just got.
+    private func fillPanel(showsSong: Bool) {
+        let model = panelModel
+        model.message = headerItem.title
+        model.song = track.title
+        model.artist = track.artist
+        model.album = albumToShow
+        model.showsSong = showsSong
+        model.saves = saveActions
+        model.service = service
+        model.spotifyMessage = spotifyStatusItem.isHidden ? nil : spotifyStatusItem.title
+        model.isSpotifyConnected = spotify.isConnected
+        model.updateTitle = updateItem.title
+        model.isUpdating = isUpdating
+        model.setPhase(!wantsToPlay ? .paused : player.timeControlStatus == .playing ? .playing : .connecting)
+    }
+
+    /// Which rows can be saved or followed, and whether they already are.
+    private var saveActions: [MusicLink.Kind: SongRowView.Action] {
+        guard service == .spotify, spotify.isConnected, let match = spotifyMatch else { return [:] }
+        var actions: [MusicLink.Kind: SongRowView.Action] = [
+            .song: .add(isSaved: savedURIs.contains(match.uri)),
+            .artist: .follow(isFollowing: savedURIs.contains(match.artistURI)),
+        ]
+        if let albumURI { actions[.album] = .add(isSaved: savedURIs.contains(albumURI)) }
+        return actions
+    }
+
     private func fillRows(visible: Bool) {
-        var songAction = SongRowView.Action.none
-        var artistAction = SongRowView.Action.none
-        var albumAction = SongRowView.Action.none
-        if service == .spotify, spotify.isConnected, let match = spotifyMatch {
-            songAction = .add(isSaved: savedURIs.contains(match.uri))
-            artistAction = .follow(isFollowing: savedURIs.contains(match.artistURI))
-            if let albumURI {
-                albumAction = .add(isSaved: savedURIs.contains(albumURI))
-            }
-        }
-        songRow.update(label: "Song", value: track.title, action: songAction, serviceName: service.name)
-        artistRow.update(label: "Artist", value: track.artist, action: artistAction, serviceName: service.name)
-        albumRow.update(label: "Album", value: albumToShow, action: albumAction, serviceName: service.name)
+        let actions = saveActions
+        songRow.update(label: "Song", value: track.title, action: actions[.song] ?? .none, serviceName: service.name)
+        artistRow.update(label: "Artist", value: track.artist, action: actions[.artist] ?? .none, serviceName: service.name)
+        albumRow.update(label: "Album", value: albumToShow, action: actions[.album] ?? .none, serviceName: service.name)
 
         let rows = [songRow, artistRow, albumRow]
         let width = max(300, rows.map { $0.idealWidth }.max() ?? 0)

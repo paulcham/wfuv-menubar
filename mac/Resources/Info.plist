@@ -6,6 +6,7 @@
   <key>CFBundleIdentifier</key><string>io.github.paulcham.wfuv-menubar</string>
   <key>CFBundleName</key><string>WFUV Menu Bar</string>
   <key>CFBundleDisplayName</key><string>WFUV Menu Bar</string>
+  <key>ATSApplicationFontsPath</key><string>Fonts</string>
   <key>CFBundleIconFile</key><string>AppIcon</string>
   <key>CFBundlePackageType</key><string>APPL</string>
   <key>CFBundleShortVersionString</key><string>0.0.0</string>

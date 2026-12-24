@@ -13,12 +13,13 @@ mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 
 for ARCH in arm64 x86_64; do
   swiftc -O -swift-version 5 -parse-as-library -target "$ARCH-apple-macos13.0" \
-    Sources/WFUVMenuBar.swift -o "build/$ARCH"
+    Sources/*.swift -o "build/$ARCH"
 done
 lipo -create build/arm64 build/x86_64 -output "$APP/Contents/MacOS/$NAME"
 rm build/arm64 build/x86_64
 
 cp Resources/AppIcon.icns "$APP/Contents/Resources/"
+cp -R Resources/Fonts "$APP/Contents/Resources/"
 cp Resources/Info.plist "$APP/Contents/Info.plist"
 plutil -replace CFBundleShortVersionString -string "$VERSION" "$APP/Contents/Info.plist"
 plutil -replace CFBundleVersion -string "$VERSION" "$APP/Contents/Info.plist"
