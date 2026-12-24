@@ -1,0 +1,133 @@
+/* The Mac demo's designed looks. Sizes and colors come from mac/Sources/Panels.swift, so change both together. */
+@font-face { font-family: "Bricolage Grotesque"; src: url("fonts/bricolage.woff2") format("woff2"); font-weight: 200 800; font-display: swap; }
+@font-face { font-family: "Hanken Grotesk"; src: url("fonts/hanken.woff2") format("woff2"); font-weight: 100 900; font-display: swap; }
+@font-face { font-family: "Jost"; src: url("fonts/jost.woff2") format("woff2"); font-weight: 100 900; font-display: swap; }
+@font-face { font-family: "League Gothic"; src: url("fonts/league.woff2") format("woff2"); font-display: swap; }
+@font-face { font-family: "Bowlby One"; src: url("fonts/bowlby.woff2") format("woff2"); font-display: swap; }
+
+.panel { position: absolute; z-index: 2; right: 0; top: calc(100% + 11px); width: 340px; border-radius: 16px; overflow: hidden; background: var(--paper); color: var(--ink); font: 550 13.5px/1.25 var(--face); text-align: left; box-shadow: 0 0 0 .5px rgb(60 0 12 / .5), 0 18px 50px rgb(60 0 12 / .5); user-select: none; -webkit-user-select: none; }
+.panel[hidden] { display: none; }
+.panel.city { --paper: #24121d; --ink: #fff1df; --faint: #d9bfc6; --done: #5fd38a; --accent: #f7c56b; --face: "Bricolage Grotesque", sans-serif; font-variation-settings: "opsz" 14; }
+.panel.pocket { --paper: #fbf5e6; --ink: #17222c; --faint: #5a5546; --done: #14833b; --accent: #0d2c44; --face: "Hanken Grotesk", sans-serif; }
+.panel.glass { --paper: #110d0a; --ink: #ffe7c4; --faint: #c9ad8a; --done: #7fd493; --accent: #ffc77d; --face: "Jost", sans-serif; }
+.panel.poster { --paper: #cf1f37; --ink: #fff3df; --accent: #facb4f; --on-accent: #241010; --dots: #b8142b; --faint: var(--ink); --done: var(--ink); --face: "Hanken Grotesk", sans-serif; }
+.panel button, .panel a { padding: 0; color: inherit; font: inherit; text-align: left; text-decoration: none; }
+.panel button:active, .panel a[href]:active { opacity: .5; }
+.panel :focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
+.panel svg { display: block; }
+.panel [data-tune] { cursor: grab; touch-action: pan-y; }
+.panel [data-tune]:active { cursor: grabbing; }
+.panel .press { position: absolute; display: grid; place-items: center; border-radius: 50%; }
+.panel .press:active { opacity: 1; transform: scale(.95); }
+.panel .press svg { width: 22px; height: 22px; fill: currentColor; }
+.panel .press .go, .paused .panel .press .halt { display: none; }
+.paused .panel .press .go { display: block; }
+
+/* Song, artist and album, each with its buttons */
+.lines { padding: 8px 17px 11px; }
+.line { display: flex; align-items: center; gap: 10px; min-height: 30px; }
+.line .text { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.line.song { min-height: 34px; }
+.line.song .text { font-size: 23px; font-weight: 750; }
+.line.artist .text { font-size: 15.5px; font-weight: 580; }
+.line.album .text { font-size: 13.5px; font-weight: 450; color: var(--faint); }
+.tools { display: flex; align-items: center; gap: 8px; }
+.paused .panel .tools { display: none; }
+.icon { display: grid; place-items: center; flex: none; width: 20px; height: 20px; }
+.icon svg, .stub svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.4; stroke-linecap: round; stroke-linejoin: round; }
+.panel [data-save] .on, .panel [data-save][aria-pressed="true"] .off, .panel [data-copy] .on, .panel .copied .off { display: none; }
+.panel [data-save][aria-pressed="true"] .on, .panel .copied .on { display: block; }
+.panel [aria-pressed="true"][data-save], .panel .copied { color: var(--done); }
+.panel .pill { height: 18px; padding: 0 9px; border: 1.4px solid; border-radius: 9px; font-size: 11px; font-weight: 650; line-height: 1; }
+.apple .panel [data-save] { display: none; }
+.foot { display: flex; align-items: center; justify-content: space-between; padding: 10px 17px; border-top: 1px solid var(--rule); color: var(--accent); font-size: 12.5px; font-weight: 600; }
+
+/* City Dial */
+.city { --rule: #432736; }
+.city .scene { position: relative; height: 208px; }
+.city .press { left: 246px; top: 26px; width: 68px; height: 68px; background: #ffe9b8; color: #24121d; }
+
+/* Pocket Radio */
+.panel.pocket:not(.set) { background: #62aee2; box-shadow: 0 0 0 .5px rgb(60 0 12 / .5), 0 18px 50px rgb(60 0 12 / .5), inset 0 1.5px 0 #a5d5f4, inset 0 -3px 0 #4189ba; }
+.pocket .front { display: flex; justify-content: space-between; padding: 15px 17px 11px 20px; }
+.pocket .knob { position: relative; width: 142px; height: 150px; }
+.pocket .press { left: 43px; top: 51px; width: 56px; height: 56px; background: linear-gradient(#dc3049, #cf1f37 50%); color: #fff; box-shadow: 0 2px 3px rgb(70 0 10 / .4); }
+.pocket .lines { margin: 0 12px; padding: 8px 13px; border-radius: 9px; background: #fbf5e6; box-shadow: inset 0 1px 2px rgb(0 40 80 / .35); }
+.pocket .line.song .text { font-size: 21px; }
+.pocket .foot { padding: 10px 25px 14px; border: 0; font-weight: 650; }
+
+/* Hi-Fi Glass */
+.glass { --rule: #33271d; }
+.glass .deck { display: flex; justify-content: space-between; align-items: center; padding: 12px 17px 8px; }
+.glass .press { position: static; width: 58px; height: 58px; color: #2a211a; background: conic-gradient(from 20deg, #d8d0c4, #f6f1e8, #b9b0a3, #ece5da, #a89f92, #efe9df, #d8d0c4); box-shadow: 0 4px 8px rgb(0 0 0 / .6), inset 0 0 0 1.5px #8f867a, inset 0 0 0 5px transparent, inset 0 0 0 7px rgb(255 255 255 / .2); }
+.glass .lines { padding: 0 17px 9px; }
+.glass .line.artist .text { color: var(--accent); }
+.glass .foot { font-size: 13.5px; font-weight: 550; }
+.glass .lit { transition: opacity .8s; }
+.paused .glass .lit { opacity: 0; }
+.glass .caption { fill: #231003; transition: fill .8s; }
+.paused .glass .caption { fill: #8d7357; }
+
+/* Song Poster */
+.poster .sheet { position: relative; height: 268px; padding: 13px 17px 0; }
+.poster .specks { position: absolute; left: 0; top: 0; fill: var(--dots); }
+.poster .sheet > :not(.specks, .press) { position: relative; }
+.poster .top { display: flex; align-items: center; height: 20px; font-size: 12.5px; font-weight: 700; }
+.poster .top > :first-child { margin-right: auto; }
+.poster .top .icon { margin-left: 12px; }
+.poster .big { display: flex; flex-direction: column; justify-content: center; height: 150px; font-family: "League Gothic", sans-serif; font-weight: 400; text-transform: uppercase; white-space: pre; }
+.poster .name { display: block; height: 34px; overflow: hidden; font: 400 27px/34px "Bowlby One", sans-serif; text-overflow: ellipsis; white-space: nowrap; }
+.poster .record { display: block; width: 222px; overflow: hidden; font-weight: 650; line-height: 20px; text-overflow: ellipsis; white-space: nowrap; }
+.poster .press { right: 17px; bottom: -8px; z-index: 1; width: 62px; height: 62px; background: var(--accent); color: var(--on-accent); }
+.poster .ruler { margin-top: 14px; fill: var(--ink); }
+.stubs { display: grid; grid-template-columns: 1fr 1fr 1fr; border-top: 2px solid; }
+.stub { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 7px; height: 66px; font-size: 12px; font-weight: 700; }
+.stub + .stub { border-left: 2px solid; }
+.panel .stub > button { display: flex; align-items: center; gap: 5px; }
+.panel .stub .links { display: flex; gap: 8px; }
+.stub > b { display: none; }
+.apple .stub > b, .paused .stub > b { display: block; }
+.paused .panel .stub > button { display: none; }
+.paused .stub { opacity: .45; }
+
+/* Settings */
+.set .page { padding: 17px; }
+.set .head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; font-size: 18px; font-weight: 700; line-height: 23px; }
+.set .head button { font-size: 13px; font-weight: 650; }
+.set .item { min-height: 36px; padding: 0; border-top: 1px solid color-mix(in srgb, currentColor 18%, transparent); border-radius: 0; }
+.set .item:hover { background: none; }
+.set .item kbd { color: inherit; opacity: .72; }
+.set .choice { gap: 14px; }
+.set .choice span { margin-right: auto; }
+.set .choice button { opacity: .72; }
+.set .choice button[aria-pressed="true"] { opacity: 1; text-decoration: underline; text-underline-offset: 2px; }
+.set small { display: block; padding-top: 10px; border-top: 1px solid color-mix(in srgb, currentColor 18%, transparent); font-size: 11.5px; font-weight: 450; opacity: .85; }
+
+/* Small pictures of each look, in settings and below the demo */
+.looks { display: flex; justify-content: space-between; }
+.looks button { display: grid; justify-items: center; gap: 5px; font-size: 11px; font-weight: 500; line-height: 1.25; }
+.looks svg { display: block; box-sizing: content-box; width: 52px; height: 38px; margin: 3px; border-radius: 6px; box-shadow: 0 0 0 1px color-mix(in srgb, currentColor 30%, transparent); }
+.looks [aria-pressed="true"] { font-weight: 750; }
+.looks [aria-pressed="true"] svg { box-shadow: 0 0 0 1px color-mix(in srgb, currentColor 30%, transparent), 0 0 0 3px var(--gap), 0 0 0 5px currentColor; }
+.set .looks { --gap: var(--paper); margin-bottom: 12px; }
+.shelf { margin: auto 1.25rem 0; padding: 0 0 1.1rem; }
+.shelf p { margin-bottom: .5rem; font-size: 1rem; font-weight: 650; line-height: 1.3; }
+.shelf .looks { --gap: #a01a2e; justify-content: flex-start; gap: clamp(.2rem, 2vw, 1.3rem); }
+.shelf .looks button { padding: 0; font-size: .875rem; font-weight: 550; }
+.shelf .looks [aria-pressed="true"] { font-weight: 750; }
+
+.mac .screen { min-height: 588px; }
+@media (max-width: 860px) { .mac .screen { min-height: 580px; } }
+@media (max-width: 560px) {
+  .panel { right: 50%; transform: translateX(50%); }
+  .shelf { margin-inline: 1rem; }
+  .shelf .looks { display: grid; grid-template-columns: repeat(5, 1fr); gap: .7rem; }
+  .shelf .looks button { justify-items: stretch; font-size: .8rem; text-align: center; }
+  .shelf .looks svg { width: 100%; height: auto; margin: 3px 0; }
+}
+@media (max-width: 390px) {
+  .panel { zoom: .86; }
+  .mac .screen { min-height: 550px; }
+}
+@media (max-width: 350px) { .panel { zoom: .78; } }
+@media (prefers-reduced-motion: reduce) { .panel * { transition: none !important; } }

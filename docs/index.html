@@ -112,11 +112,11 @@ a.get:active { transform: translateY(1px); }
 .item { display: flex; justify-content: space-between; width: 100%; min-height: 30px; align-items: center; padding: 0 .55rem; border-radius: 7px; text-align: left; }
 a.item { text-decoration: none; }
 .submenu { position: relative; }
-#services { position: absolute; left: calc(100% + .2rem); top: -.45rem; width: 150px; padding: .45rem; border-radius: 12px; background: #fffafb; box-shadow: 0 0 0 .5px rgb(60 0 12 / .35), 0 12px 34px rgb(60 0 12 / .42); }
-#services[hidden] { display: none; }
-#services .item { justify-content: flex-start; gap: .4rem; }
-#services .item::before { content: ""; width: .9rem; }
-#services .item[aria-pressed="true"]::before { content: "✓"; }
+.submenu > div { position: absolute; left: calc(100% + .2rem); top: -.45rem; width: 150px; padding: .45rem; border-radius: 12px; background: #fffafb; box-shadow: 0 0 0 .5px rgb(60 0 12 / .35), 0 12px 34px rgb(60 0 12 / .42); }
+.submenu > div[hidden] { display: none; }
+.submenu > div .item { justify-content: flex-start; gap: .4rem; }
+.submenu > div .item::before { content: ""; width: .9rem; }
+.submenu > div .item[aria-pressed="true"]::before { content: "✓"; }
 .apple .save, .apple .follow { visibility: hidden; }
 .item:hover { background: #f3e3e6; }
 .item kbd { font: inherit; color: #86868b; }
@@ -180,6 +180,7 @@ a.item { text-decoration: none; }
 
 section { padding: clamp(4rem, 9vw, 7rem) 0; }
 .split { display: grid; grid-template-columns: 5fr 7fr; gap: 2rem clamp(2rem, 7vw, 6rem); align-items: start; }
+.split > * { min-width: 0; }
 .split > div > p, .intro p { margin-top: 1.1rem; max-width: 34rem; }
 .features { display: grid; grid-template-columns: 1fr 1fr; gap: 2.2rem 2.5rem; }
 .features p { margin-top: .35rem; color: var(--ink-soft); }
@@ -197,6 +198,7 @@ ol li:last-child { padding-bottom: 0; }
 ol li::before { content: counter(step); position: absolute; left: 0; top: -.28em; font-size: 2.3rem; font-weight: 800; font-stretch: 118%; line-height: 1.2; color: var(--red); }
 ol h3, ol h4 { font-size: 1.25rem; font-weight: 700; line-height: 1.3; }
 ol p { margin-top: .25rem; }
+ol a { overflow-wrap: anywhere; }
 .copy { display: inline-flex; align-items: center; gap: .7rem; max-width: 100%; margin-top: .6rem; padding: .35rem .35rem .35rem .9rem; border-radius: 9px; background: var(--blush); font-weight: 600; }
 .copy code { font: inherit; overflow-wrap: anywhere; }
 .copy button { padding: .3rem .8rem; border-radius: 6px; background: var(--red); color: #fff; font-size: .95rem; font-weight: 650; }
@@ -211,7 +213,7 @@ footer p + p { margin-top: .8rem; }
   .about .get { grid-column: 1; grid-row: auto; justify-self: start; margin-top: .8rem; }
   .about .needs { margin-top: .5rem; }
   .screen .clock { display: none; }
-  #services { left: auto; right: .5rem; top: 100%; z-index: 1; }
+  .submenu > div { left: auto; right: .5rem; top: 100%; z-index: 1; }
 }
 @media (max-width: 860px) {
   .wrap { width: calc(100% - 2.5rem); }
@@ -230,6 +232,8 @@ footer p + p { margin-top: .8rem; }
   .copy { gap: .4rem; padding-left: .6rem; font-size: .95rem; }
 }
 </style>
+<link rel="stylesheet" href="mac-demo.css">
+<noscript><style>.player[hidden] { display: block; }</style></noscript>
 </head>
 <body>
 <header class="hero" id="top">
@@ -257,30 +261,40 @@ footer p + p { margin-top: .8rem; }
           <div class="screen">
             <div class="menubar">
               <div class="status" id="demo">
-                <button type="button" id="toggle" aria-expanded="true" aria-controls="player">
+                <button type="button" id="toggle" aria-expanded="true" aria-controls="panel">
         <svg class="lettering" viewBox="0 0 36.7 10" role="img" aria-label="WFUV"><path d="M0 0H2.7L3.6 5.9 4.6 0H7L8 5.9 8.9 0H11.6L9.6 10H6.8L5.8 4.8 4.8 10H2ZM12.7 0H18.9V2.4H15.3V4H18.2V6.4H15.3V10H12.7ZM20 0H22.6V7.6H24.8V0H27.4V8.8L26.2 10H21.2L20 8.8ZM28.5 0H31.3L32.6 6.2 33.9 0H36.7L34.1 10H31.1Z"/></svg>
         <span class="now">Chris Isaak – Wicked Game</span>
       </button>
-      <div class="player" id="player" role="group" aria-label="Demo of the app's menu">
+      <div class="player" id="player" role="group" aria-label="Demo of the app's Basic menu" hidden>
         <dl>
           <div class="row"><dt>Song</dt><dd>Wicked Game</dd>
-            <button type="button" class="save" aria-pressed="false" aria-label="Save song"><svg class="off" viewBox="0 0 18 18"><circle cx="9" cy="9" r="7.6"/><path d="M9 5.5V12.5M5.5 9H12.5"/></svg><svg class="on" viewBox="0 0 18 18"><circle cx="9" cy="9" r="8.3" fill="currentColor" stroke="none"/><path d="M5.6 9.3L8 11.7L12.5 6.7" stroke="#fffafb" stroke-width="1.7"/></svg></button>
-            <button type="button" class="copylink" aria-label="Copy link"><svg class="off" viewBox="0 0 18 18"><path d="M 7.35 10.65 C 8.00 11.30 8.88 11.66 9.79 11.66 C 10.70 11.66 11.58 11.30 12.23 10.65 L 15.18 7.70 C 16.52 6.36 16.52 4.16 15.18 2.82 C 13.84 1.48 11.64 1.48 10.30 2.82 L 8.85 4.27 M 10.65 7.35 C 10.00 6.70 9.12 6.34 8.21 6.34 C 7.30 6.34 6.42 6.70 5.77 7.35 L 2.82 10.30 C 1.48 11.64 1.48 13.84 2.82 15.18 C 4.16 16.52 6.36 16.52 7.70 15.18 L 9.15 13.73"/></svg><svg class="on" viewBox="0 0 18 18"><path d="M3.6 9.5L7.2 13.1L14.4 5.1"/></svg></button>
-            <a class="open" data-kind="song" data-search="Chris%20Isaak%20Wicked%20Game" href="https://open.spotify.com/search/Chris%20Isaak%20Wicked%20Game" aria-label="Look up the song on Spotify"><svg viewBox="0 0 18 18"><rect x="1.9" y="1.9" width="14.2" height="14.2" rx="4"/><path d="M6.3 11.7L11.7 6.3M7.4 6.3H11.7V10.6"/></svg></a></div>
+            <button type="button" class="save" aria-pressed="false" data-save="song" aria-label="Save song"><svg class="off" viewBox="0 0 18 18"><circle cx="9" cy="9" r="7.6"/><path d="M9 5.5V12.5M5.5 9H12.5"/></svg><svg class="on" viewBox="0 0 18 18"><circle cx="9" cy="9" r="8.3" fill="currentColor" stroke="none"/><path d="M5.6 9.3L8 11.7L12.5 6.7" stroke="#fffafb" stroke-width="1.7"/></svg></button>
+            <button type="button" class="copylink" data-copy="song" aria-label="Copy song link"><svg class="off" viewBox="0 0 18 18"><path d="M 7.35 10.65 C 8.00 11.30 8.88 11.66 9.79 11.66 C 10.70 11.66 11.58 11.30 12.23 10.65 L 15.18 7.70 C 16.52 6.36 16.52 4.16 15.18 2.82 C 13.84 1.48 11.64 1.48 10.30 2.82 L 8.85 4.27 M 10.65 7.35 C 10.00 6.70 9.12 6.34 8.21 6.34 C 7.30 6.34 6.42 6.70 5.77 7.35 L 2.82 10.30 C 1.48 11.64 1.48 13.84 2.82 15.18 C 4.16 16.52 6.36 16.52 7.70 15.18 L 9.15 13.73"/></svg><svg class="on" viewBox="0 0 18 18"><path d="M3.6 9.5L7.2 13.1L14.4 5.1"/></svg></button>
+            <a class="open" data-open="song" href="https://open.spotify.com/search/Chris%20Isaak%20Wicked%20Game" aria-label="Look up the song on Spotify"><svg viewBox="0 0 18 18"><rect x="1.9" y="1.9" width="14.2" height="14.2" rx="4"/><path d="M6.3 11.7L11.7 6.3M7.4 6.3H11.7V10.6"/></svg></a></div>
           <div class="row"><dt>Artist</dt><dd>Chris Isaak</dd>
-            <button type="button" class="follow" aria-pressed="false">Follow</button>
-            <button type="button" class="copylink" aria-label="Copy link"><svg class="off" viewBox="0 0 18 18"><path d="M 7.35 10.65 C 8.00 11.30 8.88 11.66 9.79 11.66 C 10.70 11.66 11.58 11.30 12.23 10.65 L 15.18 7.70 C 16.52 6.36 16.52 4.16 15.18 2.82 C 13.84 1.48 11.64 1.48 10.30 2.82 L 8.85 4.27 M 10.65 7.35 C 10.00 6.70 9.12 6.34 8.21 6.34 C 7.30 6.34 6.42 6.70 5.77 7.35 L 2.82 10.30 C 1.48 11.64 1.48 13.84 2.82 15.18 C 4.16 16.52 6.36 16.52 7.70 15.18 L 9.15 13.73"/></svg><svg class="on" viewBox="0 0 18 18"><path d="M3.6 9.5L7.2 13.1L14.4 5.1"/></svg></button>
-            <a class="open" data-kind="artist" data-search="Chris%20Isaak" href="https://open.spotify.com/search/Chris%20Isaak" aria-label="Look up the artist on Spotify"><svg viewBox="0 0 18 18"><rect x="1.9" y="1.9" width="14.2" height="14.2" rx="4"/><path d="M6.3 11.7L11.7 6.3M7.4 6.3H11.7V10.6"/></svg></a></div>
+            <button type="button" class="follow" data-save="artist" aria-pressed="false"><span>Follow</span></button>
+            <button type="button" class="copylink" data-copy="artist" aria-label="Copy artist link"><svg class="off" viewBox="0 0 18 18"><path d="M 7.35 10.65 C 8.00 11.30 8.88 11.66 9.79 11.66 C 10.70 11.66 11.58 11.30 12.23 10.65 L 15.18 7.70 C 16.52 6.36 16.52 4.16 15.18 2.82 C 13.84 1.48 11.64 1.48 10.30 2.82 L 8.85 4.27 M 10.65 7.35 C 10.00 6.70 9.12 6.34 8.21 6.34 C 7.30 6.34 6.42 6.70 5.77 7.35 L 2.82 10.30 C 1.48 11.64 1.48 13.84 2.82 15.18 C 4.16 16.52 6.36 16.52 7.70 15.18 L 9.15 13.73"/></svg><svg class="on" viewBox="0 0 18 18"><path d="M3.6 9.5L7.2 13.1L14.4 5.1"/></svg></button>
+            <a class="open" data-open="artist" href="https://open.spotify.com/search/Chris%20Isaak" aria-label="Look up the artist on Spotify"><svg viewBox="0 0 18 18"><rect x="1.9" y="1.9" width="14.2" height="14.2" rx="4"/><path d="M6.3 11.7L11.7 6.3M7.4 6.3H11.7V10.6"/></svg></a></div>
           <div class="row"><dt>Album</dt><dd>Heart Shaped World</dd>
-            <button type="button" class="save" aria-pressed="false" aria-label="Save album"><svg class="off" viewBox="0 0 18 18"><circle cx="9" cy="9" r="7.6"/><path d="M9 5.5V12.5M5.5 9H12.5"/></svg><svg class="on" viewBox="0 0 18 18"><circle cx="9" cy="9" r="8.3" fill="currentColor" stroke="none"/><path d="M5.6 9.3L8 11.7L12.5 6.7" stroke="#fffafb" stroke-width="1.7"/></svg></button>
-            <button type="button" class="copylink" aria-label="Copy link"><svg class="off" viewBox="0 0 18 18"><path d="M 7.35 10.65 C 8.00 11.30 8.88 11.66 9.79 11.66 C 10.70 11.66 11.58 11.30 12.23 10.65 L 15.18 7.70 C 16.52 6.36 16.52 4.16 15.18 2.82 C 13.84 1.48 11.64 1.48 10.30 2.82 L 8.85 4.27 M 10.65 7.35 C 10.00 6.70 9.12 6.34 8.21 6.34 C 7.30 6.34 6.42 6.70 5.77 7.35 L 2.82 10.30 C 1.48 11.64 1.48 13.84 2.82 15.18 C 4.16 16.52 6.36 16.52 7.70 15.18 L 9.15 13.73"/></svg><svg class="on" viewBox="0 0 18 18"><path d="M3.6 9.5L7.2 13.1L14.4 5.1"/></svg></button>
-            <a class="open" data-kind="album" data-search="Chris%20Isaak%20Heart%20Shaped%20World" href="https://open.spotify.com/search/Chris%20Isaak%20Heart%20Shaped%20World" aria-label="Look up the album on Spotify"><svg viewBox="0 0 18 18"><rect x="1.9" y="1.9" width="14.2" height="14.2" rx="4"/><path d="M6.3 11.7L11.7 6.3M7.4 6.3H11.7V10.6"/></svg></a></div>
+            <button type="button" class="save" aria-pressed="false" data-save="album" aria-label="Save album"><svg class="off" viewBox="0 0 18 18"><circle cx="9" cy="9" r="7.6"/><path d="M9 5.5V12.5M5.5 9H12.5"/></svg><svg class="on" viewBox="0 0 18 18"><circle cx="9" cy="9" r="8.3" fill="currentColor" stroke="none"/><path d="M5.6 9.3L8 11.7L12.5 6.7" stroke="#fffafb" stroke-width="1.7"/></svg></button>
+            <button type="button" class="copylink" data-copy="album" aria-label="Copy album link"><svg class="off" viewBox="0 0 18 18"><path d="M 7.35 10.65 C 8.00 11.30 8.88 11.66 9.79 11.66 C 10.70 11.66 11.58 11.30 12.23 10.65 L 15.18 7.70 C 16.52 6.36 16.52 4.16 15.18 2.82 C 13.84 1.48 11.64 1.48 10.30 2.82 L 8.85 4.27 M 10.65 7.35 C 10.00 6.70 9.12 6.34 8.21 6.34 C 7.30 6.34 6.42 6.70 5.77 7.35 L 2.82 10.30 C 1.48 11.64 1.48 13.84 2.82 15.18 C 4.16 16.52 6.36 16.52 7.70 15.18 L 9.15 13.73"/></svg><svg class="on" viewBox="0 0 18 18"><path d="M3.6 9.5L7.2 13.1L14.4 5.1"/></svg></button>
+            <a class="open" data-open="album" href="https://open.spotify.com/search/Chris%20Isaak%20Heart%20Shaped%20World" aria-label="Look up the album on Spotify"><svg viewBox="0 0 18 18"><rect x="1.9" y="1.9" width="14.2" height="14.2" rx="4"/><path d="M6.3 11.7L11.7 6.3M7.4 6.3H11.7V10.6"/></svg></a></div>
         </dl>
         <hr>
-        <button type="button" class="item" id="pause"><span>Pause</span><kbd aria-hidden="true">⌘P</kbd></button>
+        <button type="button" class="item" id="pause" data-do="play"><span>Pause</span><kbd aria-hidden="true">⌘P</kbd></button>
         <hr>
         <div class="submenu">
-          <button type="button" class="item" id="service" aria-expanded="false" aria-controls="services"><span>Streaming Service</span><svg width="8" height="12" viewBox="0 0 8 12" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m1.5 1.5 5 4.5-5 4.5"/></svg></button>
+          <button type="button" class="item" data-menu="looks" aria-expanded="false" aria-controls="looks"><span>Look</span><svg width="8" height="12" viewBox="0 0 8 12" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m1.5 1.5 5 4.5-5 4.5"/></svg></button>
+          <div id="looks" role="group" aria-label="Look" hidden>
+            <button type="button" class="item" data-look="basic" aria-pressed="false">Basic</button>
+            <button type="button" class="item" data-look="city" aria-pressed="false">City Dial</button>
+            <button type="button" class="item" data-look="pocket" aria-pressed="false">Pocket Radio</button>
+            <button type="button" class="item" data-look="glass" aria-pressed="false">Hi-Fi Glass</button>
+            <button type="button" class="item" data-look="poster" aria-pressed="false">Song Poster</button>
+          </div>
+        </div>
+        <div class="submenu">
+          <button type="button" class="item" data-menu="services" aria-expanded="false" aria-controls="services"><span>Streaming Service</span><svg width="8" height="12" viewBox="0 0 8 12" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m1.5 1.5 5 4.5-5 4.5"/></svg></button>
           <div id="services" role="group" aria-label="Streaming Service" hidden>
             <button type="button" class="item" data-service="Spotify" aria-pressed="true">Spotify</button>
             <button type="button" class="item" data-service="Apple Music" aria-pressed="false">Apple Music</button>
@@ -290,12 +304,14 @@ footer p + p { margin-top: .8rem; }
         <a class="item" href="https://wfuv.org/membership">Support WFUV</a>
         <hr>
         <a class="item" href="#about">About WFUV Menu Bar</a>
-        <button type="button" class="item" id="updates">Check for Updates…</button>
-        <button type="button" class="item" id="quit"><span>Quit WFUV Menu Bar</span><kbd aria-hidden="true">⌘Q</kbd></button>
+        <button type="button" class="item" data-do="updates">Check for Updates…</button>
+        <button type="button" class="item" data-do="quit"><span>Quit WFUV Menu Bar</span><kbd aria-hidden="true">⌘Q</kbd></button>
       </div>
+                <div class="panel" id="panel" role="group" aria-label="Demo of the app" hidden></div>
               </div>
               <time class="clock" id="clock"></time>
             </div>
+            <div class="shelf" id="shelf"></div>
           </div>
         </div>
 
@@ -361,9 +377,9 @@ footer p + p { margin-top: .8rem; }
         <div class="mac">
           <h3>Mac app features</h3>
           <ul>
+            <li>Five looks, from a city skyline to a plain menu</li>
             <li>The artist and song sit in your menu bar, by the clock</li>
-            <li>Album details, and saving whole albums</li>
-            <li>Apple Music lookups, and links you can copy</li>
+            <li>Album saving, Apple Music lookups and links you can copy</li>
             <li>Reconnects by itself, and works with your keyboard's play key</li>
           </ul>
         </div>
@@ -396,7 +412,7 @@ footer p + p { margin-top: .8rem; }
             <li><h4>Drag it to Applications</h4><p>Open the file you downloaded, then drag WFUV Menu Bar onto the Applications folder.</p></li>
             <li><h4>Open it, and let macOS block it</h4><p>You'll see a message that Apple couldn't verify the app. Click Done.</p></li>
             <li><h4>Click Open Anyway</h4><p>Go to System Settings, then Privacy &amp; Security. Scroll down to Security and click Open Anyway next to WFUV Menu Bar. Enter your password if asked.</p></li>
-            <li><h4>Press Play</h4><p>WFUV appears in your menu bar. Click it and choose Play.</p></li>
+            <li><h4>Press Play</h4><p>WFUV appears in your menu bar. Click it, then click the play button.</p></li>
           </ol>
         </div>
         <div class="windows">
@@ -424,7 +440,7 @@ footer p + p { margin-top: .8rem; }
         <li><h3>Create an app on Spotify's site</h3><p>Sign in at <a href="https://developer.spotify.com/dashboard">developer.spotify.com/dashboard</a> and click Create app. Any name and description will do.</p></li>
         <li><h3>Add this redirect URI</h3><div class="copy"><code id="uri">wfuv-menubar://callback</code><button type="button" id="copy">Copy</button></div><p>Then tick Web API and save.</p></li>
         <li><h3>Add yourself as a user</h3><p>On the app's page, open User Management and add your name and Spotify email.</p></li>
-        <li><h3>Connect</h3><p>Copy the Client ID. On a Mac, choose Connect Spotify to Save Music in the WFUV menu. On Windows, click the gear in the player. Paste it in and approve it in your browser.</p></li>
+        <li><h3>Connect</h3><p>Copy the Client ID. On a Mac, click WFUV in the menu bar and choose Connect Spotify to Save Music. On Windows, click the gear in the player. Paste it in and approve it in your browser.</p></li>
       </ol>
     </div>
   </section>
@@ -445,42 +461,6 @@ footer p + p { margin-top: .8rem; }
 const $ = id => document.getElementById(id);
 // Show people their own computer first.
 if (/Win/.test(navigator.platform)) document.querySelectorAll(".pair").forEach(pair => pair.prepend(pair.querySelector(":scope > .windows")));
-const setOpen = open => { $("player").hidden = !open; $("toggle").setAttribute("aria-expanded", open); };
-$("toggle").onclick = () => setOpen($("player").hidden);
-$("quit").onclick = () => { setOpen(false); $("toggle").focus(); };
-$("pause").onclick = () => {
-  const paused = $("demo").classList.toggle("paused");
-  $("pause").firstElementChild.textContent = paused ? "Play" : "Pause";
-  hush();
-};
-document.querySelectorAll(".save, .follow").forEach(button => button.onclick = () => {
-  const on = button.getAttribute("aria-pressed") !== "true";
-  button.setAttribute("aria-pressed", on);
-  if (button.classList.contains("follow")) button.textContent = on ? "Following" : "Follow";
-});
-const openServices = open => { $("services").hidden = !open; $("service").setAttribute("aria-expanded", open); };
-$("service").onclick = () => openServices($("services").hidden);
-document.querySelectorAll("[data-service]").forEach(choice => choice.onclick = () => {
-  const apple = choice.dataset.service === "Apple Music";
-  document.querySelectorAll("[data-service]").forEach(c => c.setAttribute("aria-pressed", c === choice));
-  $("demo").classList.toggle("apple", apple);
-  document.querySelectorAll(".open").forEach(link => {
-    const search = link.dataset.search;
-    link.href = apple ? "https://music.apple.com/us/search?term=" + search : "https://open.spotify.com/search/" + search;
-    link.setAttribute("aria-label", `Look up the ${link.dataset.kind} on ${choice.dataset.service}`);
-  });
-  openServices(false);
-});
-document.querySelectorAll(".copylink").forEach(button => button.onclick = async () => {
-  try { await navigator.clipboard.writeText(button.nextElementSibling.href); } catch { return; }
-  button.classList.add("copied");
-  button.setAttribute("aria-label", "Link copied");
-  setTimeout(() => { button.classList.remove("copied"); button.setAttribute("aria-label", "Copy link"); }, 1500);
-});
-$("updates").onclick = () => {
-  $("updates").textContent = "You have the latest version";
-  setTimeout(() => $("updates").textContent = "Check for Updates…", 2000);
-};
 // Point each download button at that app's newest release. If GitHub doesn't answer, the links in the page still work.
 const useNewest = (releases, id, tag, file) => {
   const found = releases.filter(r => !r.draft && !r.prerelease && tag.test(r.tag_name))
@@ -553,5 +533,6 @@ const tick = () => {
 };
 tick(); setInterval(tick, 10000);
 </script>
+<script src="mac-demo.js"></script>
 </body>
 </html>
